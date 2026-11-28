@@ -3,6 +3,7 @@ import prisma from "@/lib/db/prisma";
 import { getAdminEmail } from "@/lib/services/adminSession";
 import { publishedPostWhere } from "@/lib/data/postStatus";
 import styles from "../admin.module.css";
+import { DIRECT_SOURCE } from "@/lib/utils/visitorAttribution";
 
 export default async function StatsPage({
   searchParams,
@@ -21,7 +22,8 @@ export default async function StatsPage({
     date.setUTCDate(date.getUTCDate() - days + index + 1);
     return date.toISOString().slice(0, 10);
   });
-  const [visitors, popular, views] = await Promise.all([
+  const dateRange = { date: { gte: dates[0], lte: today } };
+  const [visitors, popular, views, sources, landingPages, attributionTotal] = await Promise.all([
     prisma.visitor.findMany({
       where: { date: { gte: dates[0], lte: today } },
       orderBy: { date: "asc" },
@@ -37,7 +39,23 @@ export default async function StatsPage({
       where: { userEmail: email, AND: [publishedPostWhere], isPublished: true },
       _sum: { views: true },
     }),
+    prisma.visitorAttribution.groupBy({
+      by: ["source"],
+      where: dateRange,
+      _sum: { count: true },
+      orderBy: [{ _sum: { count: "desc" } }, { source: "asc" }],
+      take: 10,
+    }),
+    prisma.visitorAttribution.groupBy({
+      by: ["landingPath"],
+      where: dateRange,
+      _sum: { count: true },
+      orderBy: [{ _sum: { count: "desc" } }, { landingPath: "asc" }],
+      take: 10,
+    }),
+    prisma.visitorAttribution.aggregate({ where: dateRange, _sum: { count: true } }),
   ]);
+  const trackedEntries = attributionTotal._sum.count ?? 0;
   const counts = new Map(visitors.map((visitor) => [visitor.date, visitor.count]));
   const series = dates.map((date) => ({ date, count: counts.get(date) ?? 0 }));
   const total = series.reduce((sum, day) => sum + day.count, 0);
@@ -133,6 +151,82 @@ export default async function StatsPage({
           </div>
         </details>
       </section>
+      <p className={styles.hint}>
+        유입 경로는 수집 기능 적용 이후의 하루 첫 방문만 집계합니다. 선택 기간 중 유입 정보가 기록된
+        방문은 {trackedEntries.toLocaleString("ko-KR")}건입니다. 출처 정보가 전달되지 않거나 내부
+        페이지에서 들어오면 직접 방문·출처 불명으로 표시합니다.
+      </p>
+      <div className={styles.taxonomies}>
+        <section className={styles.panel}>
+          <div className={styles.sectionHeader}>
+            <h2>유입 사이트</h2>
+            <span>선택 기간 · 상위 10개</span>
+          </div>
+          <div className={styles.tableWrap}>
+            <table>
+              <thead>
+                <tr>
+                  <th>사이트</th>
+                  <th>방문 수</th>
+                  <th>비율</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sources.map((row) => (
+                  <tr key={row.source}>
+                    <td>{row.source === DIRECT_SOURCE ? "직접 방문·출처 불명" : row.source}</td>
+                    <td>{(row._sum.count ?? 0).toLocaleString("ko-KR")}</td>
+                    <td>
+                      {trackedEntries
+                        ? (((row._sum.count ?? 0) / trackedEntries) * 100).toFixed(1)
+                        : "0.0"}
+                      %
+                    </td>
+                  </tr>
+                ))}
+                {!sources.length && (
+                  <tr>
+                    <td colSpan={3} className={styles.empty}>
+                      아직 수집된 유입 정보가 없습니다.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section className={styles.panel}>
+          <div className={styles.sectionHeader}>
+            <h2>첫 방문 페이지</h2>
+            <span>선택 기간 · 상위 10개</span>
+          </div>
+          <div className={styles.tableWrap}>
+            <table>
+              <thead>
+                <tr>
+                  <th>페이지</th>
+                  <th>방문 수</th>
+                </tr>
+              </thead>
+              <tbody>
+                {landingPages.map((row) => (
+                  <tr key={row.landingPath}>
+                    <td className={styles.entryPath}>{row.landingPath}</td>
+                    <td>{(row._sum.count ?? 0).toLocaleString("ko-KR")}</td>
+                  </tr>
+                ))}
+                {!landingPages.length && (
+                  <tr>
+                    <td colSpan={2} className={styles.empty}>
+                      아직 수집된 첫 방문 페이지가 없습니다.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
       <section className={`${styles.panel} ${styles.popularPosts}`}>
         <div className={styles.sectionHeader}>
           <h2>인기 글</h2>

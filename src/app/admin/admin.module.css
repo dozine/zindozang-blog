@@ -460,3 +460,7 @@
 .popularPosts {
   margin-top: 24px;
 }
+
+.entryPath {
+  overflow-wrap: anywhere;
+}

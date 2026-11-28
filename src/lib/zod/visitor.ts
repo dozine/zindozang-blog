@@ -7,3 +7,8 @@ export const visitorStatsResponseSchema = z.object({
 export const trackVisitorResponseSchema = visitorStatsResponseSchema.extend({
   counted: z.boolean(),
 });
+
+export const trackVisitorRequestSchema = z.object({
+  referrer: z.string().max(2048).optional(),
+  landingPath: z.string().max(512).optional(),
+});

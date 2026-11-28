@@ -8,6 +8,14 @@ export const visitorService = {
     const response = await fetch(API_ENDPOINTS.visitor, {
       method: "POST",
       credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        referrer: typeof document === "undefined" ? "" : document.referrer.slice(0, 2048),
+        landingPath:
+          typeof window === "undefined" || window.location.pathname.length > 512
+            ? "/"
+            : window.location.pathname,
+      }),
     });
 
     if (!response.ok) {

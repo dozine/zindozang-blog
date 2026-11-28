@@ -2,6 +2,9 @@ import prisma from "@/lib/db/prisma";
 import { NextRequest, NextResponse } from "next/server";
 import type { GetVisitorStatsResponse, TrackVisitorResponse } from "@/types/api/visitor";
 
+import { getVisitorDay, normalizeVisitorAttribution } from "@/lib/utils/visitorAttribution";
+import { trackVisitorRequestSchema } from "@/lib/zod/visitor";
+
 const SITE_STATS_ID = "main";
 
 async function withRetry<T>(fn: () => Promise<T>, retries = 3): Promise<T> {
@@ -9,7 +12,13 @@ async function withRetry<T>(fn: () => Promise<T>, retries = 3): Promise<T> {
     try {
       return await fn();
     } catch (error) {
-      if (typeof error === "object" && error !== null && "code" in error && error.code === "P2034" && i < retries - 1) {
+      if (
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        error.code === "P2034" &&
+        i < retries - 1
+      ) {
         await new Promise((res) => setTimeout(res, 50 * (i + 1)));
         continue;
       }
@@ -21,11 +30,7 @@ async function withRetry<T>(fn: () => Promise<T>, retries = 3): Promise<T> {
 
 export async function POST(req: NextRequest) {
   try {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, "0");
-    const day = String(now.getDate()).padStart(2, "0");
-    const today = `${year}-${month}-${day}`;
+    const { date: today, expires } = getVisitorDay();
     const hasVisited = req.cookies.get("visited");
 
     if (hasVisited) {
@@ -41,6 +46,19 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    const raw = await req.text();
+    let input: unknown = {};
+    try {
+      input = raw ? JSON.parse(raw) : {};
+    } catch {
+      return NextResponse.json({ message: "유효한 JSON을 입력해주세요." }, { status: 400 });
+    }
+    const parsed = trackVisitorRequestSchema.safeParse(input);
+    if (!parsed.success) {
+      return NextResponse.json({ message: "유입 정보를 확인해주세요." }, { status: 400 });
+    }
+    const attribution = normalizeVisitorAttribution(parsed.data, req.nextUrl.origin);
+
     const result: TrackVisitorResponse = await withRetry(() =>
       prisma.$transaction(async (tx) => {
         const todayVisitor = await tx.visitor.upsert({
@@ -55,6 +73,12 @@ export async function POST(req: NextRequest) {
           create: { id: SITE_STATS_ID, totalVisitors: 1 },
         });
 
+        await tx.visitorAttribution.upsert({
+          where: { date_source_landingPath: { date: today, ...attribution } },
+          update: { count: { increment: 1 } },
+          create: { date: today, ...attribution, count: 1 },
+        });
+
         return {
           todayVisitors: todayVisitor.count,
           totalVisitors: siteStats.totalVisitors,
@@ -63,13 +87,9 @@ export async function POST(req: NextRequest) {
       })
     );
 
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    tomorrow.setHours(0, 0, 0, 0);
-
-    const response = NextResponse.json(result);
+    const response = NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
     response.cookies.set("visited", "true", {
-      expires: tomorrow,
+      expires,
       path: "/",
       sameSite: "lax",
       httpOnly: true,
@@ -85,11 +105,7 @@ export async function POST(req: NextRequest) {
 
 export async function GET() {
   try {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, "0");
-    const day = String(now.getDate()).padStart(2, "0");
-    const today = `${year}-${month}-${day}`;
+    const { date: today } = getVisitorDay();
 
     const [todayVisitor, siteStats] = await Promise.all([
       prisma.visitor.findUnique({ where: { date: today } }),
