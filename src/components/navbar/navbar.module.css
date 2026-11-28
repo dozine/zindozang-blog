@@ -5,8 +5,28 @@
   width: 100%;
   padding-inline: clamp(20px, 3vw, 48px);
   height: 100px;
-  position: relative;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1000;
+  background: var(--bg);
+  color: var(--textColor);
+  transition: transform 0.2s ease;
   border-bottom: 1px solid #1a1a1a;
+}
+
+.spacer {
+  height: 100px;
+}
+
+.hidden {
+  transform: translateY(-100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .container {
+    transition: none;
+  }
 }
 
 :global(.dark) .container {
