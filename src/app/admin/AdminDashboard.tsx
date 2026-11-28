@@ -97,7 +97,7 @@ export default function AdminDashboard({ view, posts, categories, tags, filters 
       <header className={styles.header}>
         <div>
           <p className={styles.eyebrow}>MY BLOG WORKSPACE</p>
-          <h1>{view === "posts" ? "글 관리" : "카테고리·태그"}</h1>
+          <h1>{view === "posts" ? "포스트 관리" : "카테고리·태그"}</h1>
           <p>
             {view === "posts"
               ? "글을 검색하고 발행 상태와 초안을 관리하세요."
@@ -106,7 +106,7 @@ export default function AdminDashboard({ view, posts, categories, tags, filters 
         </div>
         {view === "posts" && (
           <Link href="/write" className={styles.primary}>
-            새 글 작성
+            Write
           </Link>
         )}
       </header>
@@ -136,7 +136,7 @@ export default function AdminDashboard({ view, posts, categories, tags, filters 
       {view === "posts" && (
         <section className={styles.panel} id="posts">
           <div className={styles.sectionHeader}>
-            <h2>글 관리</h2>
+            <h2>포스트 관리</h2>
             <span>검색 결과 {filters.count}개</span>
           </div>
           <form

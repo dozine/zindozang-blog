@@ -5,9 +5,25 @@ import styles from "./themeToggle.module.css";
 import { useContext } from "react";
 import { ThemeContext } from "@/context/ThemeContext";
 
-const ThemeToggle = () => {
+const ThemeToggle = ({ variant = "button" }: { variant?: "button" | "switch" }) => {
   const { toggle, theme } = useContext(ThemeContext);
   const claudeOrange: string = "#f9a03f";
+  if (variant === "switch") {
+    return (
+      <button
+        type="button"
+        className={`${styles.button} ${styles.switch}`}
+        role="switch"
+        aria-checked={theme === "dark"}
+        aria-label="다크 모드"
+        onClick={toggle}
+      >
+        <span className={styles.thumb} aria-hidden="true">
+          <Image src={theme === "dark" ? "/moon.png" : "/sun.png"} alt="" width={16} height={16} />
+        </span>
+      </button>
+    );
+  }
   return (
     <button
       className={styles.button}

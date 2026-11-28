@@ -76,7 +76,7 @@ test("태그 추가 실패 시 오류와 입력을 유지한다", async () => {
   expect(mockRefresh).not.toHaveBeenCalled();
 });
 
-test("글 관리 화면은 분류 관리 폼을 표시하지 않고 전용 주소로 검색한다", () => {
+test("포스트 관리 화면은 분류 관리 폼을 표시하지 않고 전용 주소로 검색한다", () => {
   render(<AdminDashboard {...props} view="posts" />);
   expect(screen.queryByRole("button", { name: "태그 추가" })).not.toBeInTheDocument();
   expect(screen.getByRole("searchbox").closest("form")).toHaveAttribute("action", "/admin/posts");
