@@ -1,46 +1,16 @@
 "use client";
-import { useSession } from "next-auth/react";
 import styles from "./tagList.module.css";
-import DeleteTagModal from "../modal/tagModal/DeleteTagModal";
-import { useTagActions } from "@/hooks/tag/useTagAction";
 import type { TagWithPostCount } from "@/types/tag";
 
 interface TagListProps {
   tags: TagWithPostCount[];
   selectedTags: string[];
   onTagClick: (tagName: string) => void;
-  onTagDelete: (tagId: string) => void;
 }
 
-const TagList = ({ tags, selectedTags = [], onTagClick, onTagDelete }: TagListProps) => {
-  const { status } = useSession();
-
-  const {
-    menuOpen,
-    toggleMenu,
-    isDeleteModalOpen,
-    openDeleteModal,
-    closeDeleteModal,
-    handleSuccessDelete,
-  } = useTagActions(onTagDelete);
-
+const TagList = ({ tags, selectedTags = [], onTagClick }: TagListProps) => {
   return (
     <div className={styles.container}>
-      {status === "authenticated" && (
-        <div className={styles.menuContainer}>
-          <div className={styles.menuWrapper}>
-            <button className={styles.menuButton} onClick={toggleMenu}>
-              태그 관리
-            </button>
-            {menuOpen && (
-              <div className={styles.menu}>
-                <button onClick={openDeleteModal}>삭제하기</button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
       <div className={styles.tagRow}>
         {/* 왼쪽 레이블 */}
         <div className={styles.label}>
@@ -70,13 +40,6 @@ const TagList = ({ tags, selectedTags = [], onTagClick, onTagDelete }: TagListPr
           )}
         </div>
       </div>
-
-      <DeleteTagModal
-        isOpen={isDeleteModalOpen}
-        onClose={closeDeleteModal}
-        onSuccessDelete={handleSuccessDelete}
-        tags={tags}
-      />
     </div>
   );
 };

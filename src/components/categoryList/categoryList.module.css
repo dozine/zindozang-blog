@@ -97,64 +97,6 @@
   border: 1px solid #444;
 }
 
-/* ── 관리 메뉴 ── */
-.menuContainer {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 10px;
-}
-
-.menuWrapper {
-  position: relative;
-}
-
-.menuButton {
-  border: none;
-  background-color: transparent;
-  color: #888;
-  cursor: pointer;
-  font-size: 13px;
-  padding: 5px 8px;
-  border-radius: 3px;
-  transition: all 0.2s ease;
-}
-
-.menuButton:hover {
-  color: #555;
-  background-color: #f5f5f5;
-}
-
-.menu {
-  position: absolute;
-  top: calc(100% + 5px);
-  right: 0;
-  background: white;
-  border: 1px solid #eee;
-  border-radius: 3px;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.08);
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.menu button {
-  width: 120px;
-  padding: 10px 14px;
-  background: none;
-  border: none;
-  text-align: left;
-  cursor: pointer;
-  font-size: 13px;
-  color: #666;
-  transition: all 0.2s ease;
-}
-
-.menu button:hover {
-  background: #f9f9f9;
-  color: #333;
-}
-
 /* ── 반응형 ── */
 @media screen and (max-width: 640px) {
   .label span {
@@ -173,9 +115,7 @@
 
 /* 기존 .dark 래퍼의 테마 색상을 사용한다. */
 :global(.dark) .label span,
-:global(.dark) .categoryText,
-:global(.dark) .menuButton,
-:global(.dark) .menu button {
+:global(.dark) .categoryText {
   color: var(--softTextColor);
 }
 
@@ -187,17 +127,6 @@
 :global(.dark) .allCategory {
   background-color: var(--bg);
   border-color: var(--softTextColor);
-}
-
-:global(.dark) .menu {
-  background: var(--bg);
-  border-color: var(--softTextColor);
-}
-
-:global(.dark) .menuButton:hover,
-:global(.dark) .menu button:hover {
-  background: var(--softBg);
-  color: var(--textColor);
 }
 
 /* 위치 이동 없이 배경과 글자색만 반전한다. */

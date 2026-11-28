@@ -122,3 +122,13 @@ model SiteStats {
   totalVisitors Int     @default(0)
   lastUpdated  DateTime @updatedAt
 }
+// Daily first-entry attribution, counted alongside Visitor once per visited cookie.
+model VisitorAttribution {
+  id          String @id @default(cuid()) @map("_id")
+  date        String
+  source      String
+  landingPath String
+  count       Int    @default(0)
+
+  @@unique([date, source, landingPath])
+}

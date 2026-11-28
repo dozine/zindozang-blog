@@ -39,6 +39,7 @@ jest.mock("@/lib/db/prisma", () => ({
     tag: { findMany: jest.fn(), findUnique: jest.fn(), create: jest.fn(), delete: jest.fn() },
     postTag: { create: jest.fn(), deleteMany: jest.fn() },
     visitor: { findUnique: jest.fn(), upsert: jest.fn() },
+    visitorAttribution: { upsert: jest.fn() },
     siteStats: { findUnique: jest.fn(), upsert: jest.fn() },
     $transaction: jest.fn(),
   },
