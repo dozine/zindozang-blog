@@ -1,23 +1,16 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { useSession } from "next-auth/react";
 import styles from "./categoryList.module.css";
-import AddCategoryModal from "../modal/categoryModal/AddCategoryModal";
-import DeleteCategoryModal from "../modal/categoryModal/DeleteCategoryModal";
 import type { CategoryData } from "@/types/category";
 import { useHorizontalScroll } from "@/hooks/category/useHorizontalScroll";
 import { useCategoriesQuery } from "@/queries/category";
-import { useModal } from "@/hooks/useModal";
 
 interface CategoryListClientProps {
   initialCategories: CategoryData[];
 }
 
 const CategoryListClient = ({ initialCategories }: CategoryListClientProps) => {
-  const { status } = useSession();
-
   const { data: categories = [], error, isLoading } = useCategoriesQuery(true, initialCategories);
   const {
     sliderRef,
@@ -27,19 +20,6 @@ const CategoryListClient = ({ initialCategories }: CategoryListClientProps) => {
     handleTouchStart,
     handleTouchMove,
   } = useHorizontalScroll();
-
-  const [menuOpen, setMenuOpen] = useState<boolean>(false);
-  const {
-    isOpen: isAddModalOpen,
-    openModal: openAddModal,
-    closeModal: closeAddModal,
-  } = useModal(false);
-
-  const {
-    isOpen: isDeleteModalOpen,
-    openModal: openDeleteModal,
-    closeModal: closeDeleteModal,
-  } = useModal(false);
 
   if (error) {
     return <div>카테고리를 불러올 수 없습니다.</div>;
@@ -51,33 +31,6 @@ const CategoryListClient = ({ initialCategories }: CategoryListClientProps) => {
 
   return (
     <div className={styles.container}>
-      {status === "authenticated" && (
-        <div className={styles.menuContainer}>
-          <div className={styles.menuWrapper}>
-            <button className={styles.menuButton} onClick={() => setMenuOpen(!menuOpen)}>
-              카테고리 관리
-            </button>
-            {menuOpen && (
-              <div className={styles.menu}>
-                <button onClick={openAddModal}>추가하기</button>
-                <button onClick={openDeleteModal}>삭제하기</button>
-                <AddCategoryModal
-                  isOpen={isAddModalOpen}
-                  onClose={closeAddModal}
-                  onSuccess={async () => {}}
-                />
-                <DeleteCategoryModal
-                  isOpen={isDeleteModalOpen}
-                  onClose={closeDeleteModal}
-                  onSuccess={async () => {}}
-                  categories={categories}
-                />
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
       <div className={styles.sliderContainer}>
         {/* 왼쪽 레이블 */}
         <div className={styles.label}>

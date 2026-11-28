@@ -71,64 +71,6 @@
   border-color: var(--textColor);
 }
 
-/* ── 관리 메뉴 ── */
-.menuContainer {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 10px;
-}
-
-.menuWrapper {
-  position: relative;
-}
-
-.menuButton {
-  border: none;
-  background-color: transparent;
-  color: #888;
-  cursor: pointer;
-  font-size: 13px;
-  padding: 5px 8px;
-  border-radius: 3px;
-  transition: all 0.2s ease;
-}
-
-.menuButton:hover {
-  color: #555;
-  background-color: #f5f5f5;
-}
-
-.menu {
-  position: absolute;
-  top: calc(100% + 5px);
-  right: 0;
-  background: white;
-  border: 1px solid #eee;
-  border-radius: 3px;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.08);
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.menu button {
-  width: 120px;
-  padding: 10px 14px;
-  background: none;
-  border: none;
-  text-align: left;
-  cursor: pointer;
-  font-size: 13px;
-  color: #666;
-  transition: all 0.2s ease;
-}
-
-.menu button:hover {
-  background: #f9f9f9;
-  color: #333;
-}
-
 @media (max-width: 640px) {
   .label {
     padding-right: 14px;
@@ -144,9 +86,7 @@
   }
 }
 
-:global(.dark) .label span,
-:global(.dark) .menuButton,
-:global(.dark) .menu button {
+:global(.dark) .label span {
   color: var(--softTextColor);
 }
 
@@ -164,17 +104,6 @@
   background-color: var(--textColor);
   color: var(--bg);
   border-color: var(--textColor);
-}
-
-:global(.dark) .menu {
-  background: var(--bg);
-  border-color: var(--softTextColor);
-}
-
-:global(.dark) .menuButton:hover,
-:global(.dark) .menu button:hover {
-  background: var(--softBg);
-  color: var(--textColor);
 }
 
 /* 카테고리와 동일하게 위치 이동 없이 색상만 반전한다. */

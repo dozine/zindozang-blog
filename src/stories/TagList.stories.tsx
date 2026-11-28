@@ -22,10 +22,6 @@ const meta: Meta<typeof TagList> = {
       action: "tagClicked",
       description: "태그 클릭 시 호출되는 함수",
     },
-    onTagDelete: {
-      action: "tagDeleted",
-      description: "태그 삭제 성공 시 호출되는 함수",
-    },
   },
   parameters: {
     backgrounds: {
@@ -43,7 +39,6 @@ export const Default: Story = {
     tags: mockTagswithCounts,
     selectedTags: [],
     onTagClick: fn(),
-    onTagDelete: fn(),
   },
   decorators: [
     (Story) => (
@@ -85,7 +80,7 @@ export const AuthenticatedUser: Story = {
     docs: {
       description: {
         story:
-          "인증된 사용자(Authenticated) 상태를 시뮬레이션합니다. **태그 관리** 버튼이 표시됩니다. 버튼 클릭 시 `useTagActions`에 의해 메뉴 및 모달이 작동합니다. (단, 모달 컴포넌트는 Mock입니다.)",
+          "로그인 상태에서도 태그 목록과 필터만 표시합니다. 태그 관리는 관리자 페이지에서 진행합니다.",
       },
     },
   },

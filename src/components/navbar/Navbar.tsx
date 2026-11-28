@@ -33,6 +33,9 @@ const Navbar = () => {
         </Link>
         {status === "authenticated" && (
           <>
+            <Link href="/admin" className={styles.link}>
+              Admin
+            </Link>
             <Link href="/write" className={styles.link}>
               Write
             </Link>
@@ -89,6 +92,9 @@ const Navbar = () => {
               </Link>
             ) : status === "authenticated" ? (
               <>
+                <Link href="/admin" className={styles.burgerLink} onClick={() => setOpen(false)}>
+                  Admin
+                </Link>
                 <Link href="/write" className={styles.burgerLink} onClick={() => setOpen(false)}>
                   Write
                 </Link>
