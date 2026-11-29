@@ -158,3 +158,32 @@ WritePage는 작성 기능이 늘어나면서 데이터 초기화, 편집, 자�
 npx jest src/__test__/use-post-recovery.test.tsx src/__test__/write-page.test.tsx src/__test__/draft-queries.test.tsx src/__test__/post-save-mutations.test.tsx --runInBand
 npm run typecheck
 ```
+
+## 2차 개선 결과
+
+2026-11-29에 이미지 편집 책임을 [useEditorImages](../src/hooks/post/useEditorImages.ts)로 분리했다.
+
+| 항목 | 2차 개선 후 |
+| --- | --- |
+| 이미지 상태 | 업로드 사진 목록과 썸네일을 훅의 한 상태로 관리 |
+| 사진 삽입 | 위치 기억·업로드 중 위치 보정·본문 삽입·포커스와 커서 복원을 훅에서 처리 |
+| 사진 삭제 | `removeImage(index)`가 목록·썸네일·본문을 함께 갱신 |
+| 캡션과 그리드 | `changeCaption`, `openGrid`, `insertGrid`로 동작을 제공하고 캡션·선택 후보도 훅에서 계산 |
+| 복구 연결 | 페이지는 `restoreImages`로 복구된 목록과 썸네일을 함께 전달 |
+| 페이지 길이 | 731줄에서 653줄로 변경 |
+
+본문 값 자체는 페이지가 계속 소유하며, 훅은 전달받은 setter로 이미지 관련 본문 편집을 수행한다. 사진 목록 JSX와 툴바 아이콘은 페이지에 유지했다. ImageUploader 내부의 이미지 변환·Firebase 업로드 구현은 변경하지 않았다.
+
+검증 결과:
+
+- 아래 5개 테스트 파일의 43개 테스트 통과.
+- 훅 테스트 3개 추가: 삭제 시 본문·목록·썸네일 갱신, 추가 업로드 시 선택한 썸네일 유지와 삽입 순서, 캡션을 보존하는 그리드 삽입.
+- `npm run typecheck` 통과.
+- 변경 파일 ESLint 오류 없음. 페이지의 기존 console·img 경고 2개는 유지.
+- 실제 브라우저의 편집기 커서와 Firebase 업로드는 수동 검증하지 않음.
+
+```sh
+npx jest src/__test__/use-editor-images.test.tsx src/__test__/write-page.test.tsx src/__test__/markdown-image.test.ts src/__test__/image-grid.test.tsx src/__test__/use-post-recovery.test.tsx --runInBand
+npm run typecheck
+npx eslint src/hooks/post/useEditorImages.ts src/__test__/use-editor-images.test.tsx 'src/app/(editor)/write/page.tsx'
+```

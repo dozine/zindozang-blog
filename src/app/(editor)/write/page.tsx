@@ -4,12 +4,7 @@ import { normalizePostFont } from "@/lib/utils/post";
 
 import styles from "./writePage.module.css";
 import ImageGridPicker from "@/components/imageGridPicker/ImageGridPicker";
-import { arrangeImageGrid } from "@/lib/utils/imageGrid";
-import {
-  findMarkdownImages,
-  removeMarkdownImage,
-  updateImageCaption,
-} from "@/lib/utils/markdownImage";
+import { useEditorImages } from "@/hooks/post/useEditorImages";
 import { ThemeContext } from "@/context/ThemeContext";
 import { formattingCommands, fontFamilyCommand } from "@/components/writeEditor/toolbar";
 import { useCallback, useContext, useEffect, useRef, useState, type CSSProperties } from "react";
@@ -157,45 +152,27 @@ const WritePage = () => {
     }
   }, [isAuthenticated, isEditing, editSlug, router]);
 
-  const [uploadedImages, setUploadedImages] = useState<string[]>([]);
-  const [thumbnailImg, setThumbnailImg] = useState<string>("");
   const [value, setValue] = useState<string>("");
-  const editorContainerRef = useRef<HTMLDivElement>(null);
-  const imageAnchor = useRef<number | null>(null);
-  const previousValue = useRef(value);
-  const [imageCaret, setImageCaret] = useState<number | null>(null);
-
-  // 업로드 중 편집된 구간 앞뒤의 공통 부분을 비교해 삽입 위치를 보정한다.
-  useEffect(() => {
-    const before = previousValue.current;
-    if (imageAnchor.current !== null && before !== value) {
-      let start = 0;
-      while (start < before.length && start < value.length && before[start] === value[start])
-        start++;
-      let oldEnd = before.length;
-      let newEnd = value.length;
-      while (oldEnd > start && newEnd > start && before[oldEnd - 1] === value[newEnd - 1]) {
-        oldEnd--;
-        newEnd--;
-      }
-      if (imageAnchor.current > oldEnd) imageAnchor.current += newEnd - oldEnd;
-      else if (imageAnchor.current >= start) imageAnchor.current = newEnd;
-    }
-    previousValue.current = value;
-  }, [value]);
-
-  useEffect(() => {
-    if (imageCaret === null) return;
-    const textarea = editorContainerRef.current?.querySelector("textarea");
-    textarea?.focus();
-    textarea?.setSelectionRange(imageCaret, imageCaret);
-    setImageCaret(null);
-  }, [value, imageCaret]);
-
-  const rememberImagePosition = useCallback(() => {
-    const textarea = editorContainerRef.current?.querySelector("textarea");
-    imageAnchor.current = textarea?.selectionStart ?? previousValue.current.length;
-  }, []);
+  const {
+    uploadedImages,
+    thumbnailImg,
+    setThumbnailImg,
+    restoreImages,
+    editorContainerRef,
+    rememberImagePosition,
+    handleImagesUploaded,
+    triggerImageUpload,
+    requestImageUpload,
+    resetImageUploadTrigger,
+    imageCaptions,
+    removeImage,
+    changeCaption,
+    gridColumns,
+    gridImages,
+    openGrid,
+    closeGrid,
+    insertGrid,
+  } = useEditorImages({ value, setValue });
 
   const [fontFamily, setFontFamily] = useState<PostFont>(DEFAULT_POST_FONT);
   const [title, setTitle] = useState<string>("");
@@ -208,10 +185,6 @@ const WritePage = () => {
   const [isPublished, setIsPublished] = useState<boolean>(false);
   const [slugInput, setSlugInput] = useState("");
   const [tagInput, setTagInput] = useState<string>("");
-  const [gridColumns, setGridColumns] = useState<2 | 3 | null>(null);
-  const gridPosition = useRef(0);
-  const [triggerImageUpload, setTriggerImageUpload] = useState<boolean>(false);
-
   const editorContent: DraftContent = {
     slugInput,
     fontFamily,
@@ -243,8 +216,7 @@ const WritePage = () => {
       setFontFamily(normalizePostFont(restored.fontFamily));
       setTitle(restored.title);
       setValue(restored.value);
-      setUploadedImages(restored.uploadedImages);
-      setThumbnailImg(restored.thumbnailImg);
+      restoreImages(restored);
       setCatSlug(restored.catSlug);
       setTags(restored.tags);
       setIsPublished(restored.isPublished);
@@ -252,7 +224,7 @@ const WritePage = () => {
       setTagInput(restored.tagInput);
       initializedSlug.current = isEditing ? editSlug : null;
     },
-    [isEditing, editSlug, postToEdit?.slug]
+    [isEditing, editSlug, postToEdit?.slug, restoreImages]
   );
   const {
     message: postRecoveryMessage,
@@ -272,30 +244,6 @@ const WritePage = () => {
     replacementContent: !isEditing && !draftId ? detachedDraftContent.current : null,
     onRestore: applyRecoveredContent,
   });
-
-  const handleImagesUploaded = useCallback((imageUrls: string[]) => {
-    if (!imageUrls.length) return;
-    const markdownImage = imageUrls.map((url) => `\n\n![](${url})\n\n`).join("");
-    const position = Math.min(
-      imageAnchor.current ?? previousValue.current.length,
-      previousValue.current.length
-    );
-    imageAnchor.current = null;
-    setValue(
-      (prevValue) => prevValue.slice(0, position) + markdownImage + prevValue.slice(position)
-    );
-    setImageCaret(position + markdownImage.length);
-
-    setUploadedImages((prev) => {
-      const next = [...prev, ...imageUrls];
-      if (prev.length === 0) setThumbnailImg(imageUrls[0]);
-      return next;
-    });
-  }, []);
-
-  const resetImageUploadTrigger = useCallback(() => {
-    setTriggerImageUpload(false);
-  }, []);
 
   const handleSaveDraft = async () => {
     if (isEditing || actionInProgress.current || uploading) return;
@@ -457,7 +405,7 @@ const WritePage = () => {
         </svg>
       ),
       execute: () => {
-        setTriggerImageUpload(true);
+        requestImageUpload();
       },
     },
     {
@@ -478,8 +426,7 @@ const WritePage = () => {
         </svg>
       ),
       execute: (state) => {
-        gridPosition.current = state.selection.start;
-        setGridColumns(2);
+        openGrid(2, state.selection.start);
       },
     },
     {
@@ -501,8 +448,7 @@ const WritePage = () => {
         </svg>
       ),
       execute: (state) => {
-        gridPosition.current = state.selection.start;
-        setGridColumns(3);
+        openGrid(3, state.selection.start);
       },
     },
   ];
@@ -514,10 +460,6 @@ const WritePage = () => {
       onOpenDrafts={() => setShowDraftPicker(true)}
       onOpenSettings={handlePublishClick}
     />
-  );
-
-  const imageCaptions = new Map(
-    findMarkdownImages(value).map((image) => [image.url, image.caption])
   );
 
   if (status === "loading" || isLoading) {
@@ -613,24 +555,14 @@ const WritePage = () => {
                       }
                       disabled={!imageCaptions.has(url)}
                       value={imageCaptions.get(url) ?? ""}
-                      onChange={(event) => {
-                        const caption = event.target.value;
-                        setValue((previous) => updateImageCaption(previous, url, caption));
-                      }}
+                      onChange={(event) => changeCaption(url, event.target.value)}
                     />
                   </label>
                   <button
                     type="button"
                     aria-label={`사진 ${i + 1} 삭제`}
                     className={styles.imagePreviewRemove}
-                    onClick={() => {
-                      const next = uploadedImages.filter((_, idx) => idx !== i);
-                      setUploadedImages(next);
-                      if (thumbnailImg === url) {
-                        setThumbnailImg(next[0] || "");
-                      }
-                      setValue((prev) => removeMarkdownImage(prev, url));
-                    }}
+                    onClick={() => removeImage(i)}
                   >
                     ✕
                   </button>
@@ -680,19 +612,9 @@ const WritePage = () => {
         {gridColumns !== null && (
           <ImageGridPicker
             columns={gridColumns}
-            images={[
-              ...new Set([
-                ...uploadedImages,
-                ...findMarkdownImages(value).map((image) => image.url),
-              ]),
-            ]}
-            onClose={() => setGridColumns(null)}
-            onConfirm={(urls) => {
-              const result = arrangeImageGrid(value, urls, gridColumns, gridPosition.current);
-              setValue(result.value);
-              setImageCaret(result.caret);
-              setGridColumns(null);
-            }}
+            images={gridImages}
+            onClose={closeGrid}
+            onConfirm={insertGrid}
           />
         )}
         {showSettingsModal && (
