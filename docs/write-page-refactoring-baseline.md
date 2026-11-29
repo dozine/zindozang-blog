@@ -214,3 +214,35 @@ npx eslint src/hooks/post/useEditorImages.ts src/__test__/use-editor-images.test
 npx jest src/__test__/use-post-submission.test.tsx src/__test__/write-page.test.tsx src/__test__/post-save-mutations.test.tsx src/__test__/draft-queries.test.tsx --runInBand
 npm run typecheck
 ```
+
+## 4차 개선 결과
+
+2026-11-29에 진입 대상과 서버 원본 초기화를 [useEditorSource](../src/hooks/post/useEditorSource.ts)로 정리했다.
+
+| 항목 | 4차 개선 후 |
+| --- | --- |
+| 진입 대상 | new·draft·edit의 구분된 타입과 대상 키를 사용 |
+| 초기화 식별 | 계정과 대상 키를 조합한 identity로 최초 적용 여부를 관리. draftLoadedKey와 initializedSlug 제거 |
+| 원본 준비 | 초안·수정 글은 캐시만으로 초기화하지 않고 최초 최신 조회 완료를 기다림 |
+| 초기값 | 모드별 서버 원본을 한곳에서 DraftContent로 변환 |
+| 적용 경로 | 원본과 복구본 모두 onRestore 콜백에서 편집 필드·이미지 상태에 적용 후 초기화 완료 처리 |
+| 재조회 | 복구 훅의 대상별 최초 적용 경계를 유지하고, 편집 중 초안의 ID·저장 버전은 스냅샷으로 고정 |
+| 대상 변경 | 계정·작성 대상이 바뀌면 새 준비 상태로 판단. 다른 대상에 갔다 돌아오면 최신 원본을 사용 |
+| 오류 화면 | 원본 준비 중 오류가 나면 로딩 화면에 머물지 않고 오류·재시도를 표시 |
+| 인증 이동 | 미인증 사용자 홈 이동을 렌더링 본문에서 effect로 이동 |
+| 페이지 길이 | 577줄에서 505줄로 변경 |
+
+편집 필드를 하나의 객체나 전역 상태로 합치지 않았다. 페이지가 편집 필드를 소유하고 이미지 목록·썸네일은 useEditorImages가 소유하는 경계를 유지했다. useEditorSource는 서버 원본과 최초 적용 시점만 담당하며, 브라우저 복구본의 선택·저장은 usePostRecovery가 담당한다.
+
+검증 결과:
+
+- 아래 5개 테스트 파일의 48개 테스트 통과.
+- 서버 원본 훅 테스트 3개 추가: 최신 조회 대기, 재조회 시 저장 버전 유지와 계정 전환, 대상 재진입 시 최신 초안 적용.
+- 페이지 테스트 2개 추가: 수정 글 재조회 시 편집 내용 유지, 미인증 사용자의 편집 화면 미표시와 홈 이동.
+- TypeScript 타입 검사 및 변경 파일 ESLint 확인. 기존 페이지의 img 경고는 유지.
+- 실제 브라우저 동작은 수동 검증하지 않음.
+
+```sh
+npx jest src/__test__/use-editor-source.test.tsx src/__test__/write-page.test.tsx src/__test__/use-post-recovery.test.tsx src/__test__/use-editor-images.test.tsx src/__test__/use-post-submission.test.tsx --runInBand
+npm run typecheck
+```

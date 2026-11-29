@@ -26,6 +26,7 @@ let mockDraftId = "";
 const mockCreate = jest.fn();
 const mockUpdate = jest.fn();
 let mockEditing = false;
+let mockSessionStatus = "authenticated";
 let mockPost: Record<string, unknown> | null = null;
 let mockPostFetched = true;
 let mockCategoryError: Error | null = null;
@@ -38,7 +39,7 @@ jest.mock("next/navigation", () => ({
       mockEditing ? "edit=true&slug=hello" : mockDraftId ? `draft=${mockDraftId}` : ""
     ),
 }));
-jest.mock("next-auth/react", () => ({ useSession: () => ({ status: "authenticated" }) }));
+jest.mock("next-auth/react", () => ({ useSession: () => ({ status: mockSessionStatus }) }));
 jest.mock("@/lib/services/draftService", () => ({
   publishDraft: (...args: unknown[]) => mockPublishDraft(...args),
   loadDraft: (...args: unknown[]) => mockLoadDraft(...args),
@@ -73,9 +74,14 @@ jest.mock("@/queries/tag", () => ({
 }));
 jest.mock(
   "@/components/post/PostContent",
-  () => function MockPostContent({ desc, fontFamily }: { desc: string; fontFamily: string }) {
-    return <div data-testid="post-preview" data-font={fontFamily}>{desc}</div>;
-  }
+  () =>
+    function MockPostContent({ desc, fontFamily }: { desc: string; fontFamily: string }) {
+      return (
+        <div data-testid="post-preview" data-font={fontFamily}>
+          {desc}
+        </div>
+      );
+    }
 );
 jest.mock(
   "next/dynamic",
@@ -177,6 +183,7 @@ beforeEach(() => {
     },
   });
   mockEditing = false;
+  mockSessionStatus = "authenticated";
   mockPost = null;
   mockPostFetched = true;
   mockCategoryError = null;
@@ -652,4 +659,34 @@ test("직접 입력한 주소는 게시 요청에 전달하고 초안 저장에�
       expect.objectContaining({ slug: "Custom Address" })
     )
   );
+});
+
+test("수정 글 재조회가 작성 중인 제목과 본문을 덮어쓰지 않는다", () => {
+  mockEditing = true;
+  mockPost = {
+    title: "서버 제목",
+    desc: "서버 본문",
+    img: [],
+    tags: [],
+    catSlug: null,
+    isPublished: false,
+  };
+  const { rerender } = render(<WritePage />);
+  fireEvent.change(screen.getByPlaceholderText("Title"), { target: { value: "편집 제목" } });
+  fireEvent.change(screen.getByRole("textbox", { name: "본문" }), {
+    target: { value: "편집 본문" },
+  });
+  mockPost = { ...mockPost, title: "재조회 제목", desc: "재조회 본문" };
+  rerender(<WritePage />);
+  expect((screen.getByPlaceholderText("Title") as HTMLInputElement).value).toBe("편집 제목");
+  expect((screen.getByRole("textbox", { name: "본문" }) as HTMLTextAreaElement).value).toBe(
+    "편집 본문"
+  );
+});
+
+test("미인증 사용자는 편집 화면을 표시하지 않고 홈으로 이동한다", () => {
+  mockSessionStatus = "unauthenticated";
+  render(<WritePage />);
+  expect(screen.queryByPlaceholderText("Title")).toBeNull();
+  expect(mockPush).toHaveBeenCalledWith("/");
 });

@@ -13,7 +13,7 @@ import ImageUploader from "@/components/imageUploader/ImageUploader";
 import type { ICommand } from "@uiw/react-md-editor";
 import dynamic from "next/dynamic";
 import { useModal } from "@/hooks/useModal";
-import { usePostQuery } from "@/queries/post";
+import { useEditorSource } from "@/hooks/post/useEditorSource";
 import { usePostSubmission } from "@/hooks/post/usePostSubmission";
 import { useCategoriesQuery } from "@/queries/category";
 import { useTagsQuery } from "@/queries/tag";
@@ -23,7 +23,6 @@ import { DEFAULT_POST_FONT, POST_FONTS } from "@/lib/constants/post";
 import type { PostFont } from "@/types/post";
 import WriteHeader from "@/components/writeHeader/WriteHeader";
 import DraftPicker from "@/components/draftPicker/DraftPicker";
-import { useDraftQuery } from "@/queries/draft";
 import type { DraftContent, DraftResponse } from "@/types/api/draft";
 import PostSettingModal from "@/components/postSettingModal/PostSettingModal";
 import PostContent from "@/components/post/PostContent";
@@ -35,18 +34,25 @@ const WritePage = () => {
   const { theme } = useContext(ThemeContext);
   const { status, data: session } = useSession();
   const router = useRouter();
-  const initializedSlug = useRef<string | null>(null);
   const searchParams = useSearchParams();
   const draftId = searchParams.get("draft") || "";
   const detachedDraftContent = useRef<DraftContent | null>(null);
-  const [draft, setDraft] = useState<DraftResponse | null>(null);
-  const [draftLoadedKey, setDraftLoadedKey] = useState("");
   const [draftMessage, setDraftMessage] = useState("");
   const [showDraftPicker, setShowDraftPicker] = useState(false);
   const [uploading, setUploading] = useState(false);
 
   const isEditing: boolean = searchParams.get("edit") === "true";
   const editSlug: string = searchParams.get("slug") || "";
+
+  const isAuthenticated = status === "authenticated";
+  const source = useEditorSource({
+    account: session?.user?.email ?? "local",
+    authenticated: isAuthenticated,
+    editing: isEditing,
+    slug: editSlug,
+    draftId,
+  });
+  const { draft, setDraft, markInitialized, initialContent } = source;
 
   const {
     save,
@@ -60,48 +66,6 @@ const WritePage = () => {
     uploading,
   });
 
-  const isAuthenticated = status === "authenticated";
-  const draftKey = `${session?.user?.email ?? "local"}:${draftId}`;
-  const {
-    data: queriedDraft,
-    isFetchedAfterMount: isDraftFetchedAfterMount,
-    isFetching: isDraftFetching,
-    isError: isDraftQueryError,
-    error: draftQueryError,
-    refetch: refetchDraft,
-  } = useDraftQuery(draftId, isAuthenticated && !isEditing && !!draftId);
-  const draftError =
-    !isEditing && !!draftId && isDraftQueryError
-      ? getErrorMessage(draftQueryError, "초안을 불러오지 못했습니다.")
-      : "";
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    if (!draftId || isEditing) {
-      setDraft(null);
-      setDraftLoadedKey(draftKey);
-      return;
-    }
-    if (
-      draftLoadedKey === draftKey ||
-      !isDraftFetchedAfterMount ||
-      isDraftFetching ||
-      isDraftQueryError ||
-      !queriedDraft
-    )
-      return;
-    setDraft(queriedDraft);
-    setDraftLoadedKey(draftKey);
-  }, [
-    isAuthenticated,
-    isEditing,
-    draftId,
-    draftKey,
-    draftLoadedKey,
-    queriedDraft,
-    isDraftFetchedAfterMount,
-    isDraftFetching,
-    isDraftQueryError,
-  ]);
   const {
     data: categories = [],
     isLoading: isCategoriesLoading,
@@ -116,40 +80,14 @@ const WritePage = () => {
     error: tagsError,
     refetch: refetchTags,
   } = useTagsQuery(isAuthenticated);
-  const {
-    data: post,
-    isFetchedAfterMount: isPostFetchedAfterMount,
-    isFetching: isPostFetching,
-    isError: isPostError,
-    error: postError,
-    refetch: refetchPost,
-  } = usePostQuery(editSlug, isAuthenticated && isEditing && !!editSlug);
-  const waitingForPost =
-    isEditing &&
-    !!editSlug &&
-    initializedSlug.current !== editSlug &&
-    (!isPostFetchedAfterMount || isPostFetching) &&
-    !isPostError;
-  const isLoading =
-    isAuthenticated &&
-    ((!isEditing && draftLoadedKey !== draftKey && !draftError) ||
-      isCategoriesLoading ||
-      isTagsLoading ||
-      (isEditing && (!editSlug || waitingForPost)));
-  const error = postError || categoriesError || tagsError;
-  const dataError =
-    draftError || (error ? getErrorMessage(error, "데이터를 불러올 수 없습니다.") : null);
+  const isLoading = isAuthenticated && (!source.ready || isCategoriesLoading || isTagsLoading);
+  const error = source.error || categoriesError || tagsError;
+  const dataError = error ? getErrorMessage(error, "데이터를 불러올 수 없습니다.") : null;
   const retryData = () => {
-    if (draftError) {
-      void refetchDraft();
-      return;
-    }
+    if (source.error) source.retry();
     if (isCategoriesError) void refetchCategories();
     if (isTagsError) void refetchTags();
-    if (isPostError) void refetchPost();
   };
-  const postToEdit =
-    !waitingForPost && isPostFetchedAfterMount && !isPostError ? (post ?? null) : null;
 
   useEffect(() => {
     if (isAuthenticated && isEditing && !editSlug) {
@@ -157,6 +95,10 @@ const WritePage = () => {
       router.push("/write");
     }
   }, [isAuthenticated, isEditing, editSlug, router]);
+
+  useEffect(() => {
+    if (status === "unauthenticated") router.push("/");
+  }, [status, router]);
 
   const [value, setValue] = useState<string>("");
   const {
@@ -182,14 +124,14 @@ const WritePage = () => {
 
   const [fontFamily, setFontFamily] = useState<PostFont>(DEFAULT_POST_FONT);
   const [title, setTitle] = useState<string>("");
-
-  const { isOpen: showSettingsModal, openModal, closeModal } = useModal();
-
   const [catSlug, setCatSlug] = useState<string>("");
   const [tags, setTags] = useState<TagData[]>([]);
   const [isPublished, setIsPublished] = useState<boolean>(false);
   const [slugInput, setSlugInput] = useState("");
   const [tagInput, setTagInput] = useState<string>("");
+
+  const { isOpen: showSettingsModal, openModal, closeModal } = useModal();
+
   const editorContent: DraftContent = {
     slugInput,
     fontFamily,
@@ -202,19 +144,6 @@ const WritePage = () => {
     isPublished,
     tagInput,
   };
-  const initialImages = postToEdit?.img ?? [];
-  const initialContent: DraftContent = (!isEditing ? draft?.content : null) ?? {
-    fontFamily: normalizePostFont(postToEdit?.fontFamily),
-    slugInput: isEditing ? (postToEdit?.slug ?? "") : "",
-    title: postToEdit?.title ?? "",
-    value: postToEdit?.desc ?? "",
-    uploadedImages: initialImages,
-    thumbnailImg: initialImages[0] ?? "",
-    catSlug: postToEdit?.catSlug ?? "",
-    tags: postToEdit?.tags ?? [],
-    isPublished: Boolean(postToEdit?.isPublished),
-    tagInput: "",
-  };
   const applyRecoveredContent = useCallback(
     (restored: DraftContent) => {
       detachedDraftContent.current = null;
@@ -225,11 +154,11 @@ const WritePage = () => {
       setCatSlug(restored.catSlug);
       setTags(restored.tags);
       setIsPublished(restored.isPublished);
-      setSlugInput(isEditing ? (postToEdit?.slug ?? "") : (restored.slugInput ?? ""));
+      setSlugInput(isEditing ? editSlug : (restored.slugInput ?? ""));
       setTagInput(restored.tagInput);
-      initializedSlug.current = isEditing ? editSlug : null;
+      markInitialized();
     },
-    [isEditing, editSlug, postToEdit?.slug, restoreImages]
+    [isEditing, editSlug, restoreImages, markInitialized]
   );
   const {
     message: postRecoveryMessage,
@@ -241,8 +170,8 @@ const WritePage = () => {
     removeDraftRecovery,
   } = usePostRecovery({
     account: session?.user?.email ?? "local",
-    target: isEditing ? `edit:${editSlug}` : draftId ? `draft:${draftId}` : "new",
-    enabled: isAuthenticated && (isEditing ? !!postToEdit : draftLoadedKey === draftKey),
+    target: source.target.key,
+    enabled: source.ready,
     initialContent,
     content: editorContent,
     serverUpdatedAt: !isEditing ? draft?.updatedAt : undefined,
@@ -386,7 +315,7 @@ const WritePage = () => {
     />
   );
 
-  if (status === "loading" || isLoading) {
+  if (status === "loading" || (isLoading && !dataError)) {
     return (
       <>
         {header}
@@ -396,7 +325,6 @@ const WritePage = () => {
   }
 
   if (status === "unauthenticated") {
-    router.push("/");
     return null;
   }
 
