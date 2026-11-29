@@ -2,15 +2,19 @@
 import { normalizePostFont } from "@/lib/utils/post";
 
 import styles from "./writePage.module.css";
+import EditorImageList from "@/components/writeEditor/EditorImageList";
 import ImageGridPicker from "@/components/imageGridPicker/ImageGridPicker";
 import { useEditorImages } from "@/hooks/post/useEditorImages";
 import { ThemeContext } from "@/context/ThemeContext";
-import { formattingCommands, fontFamilyCommand } from "@/components/writeEditor/toolbar";
+import {
+  formattingCommands,
+  fontFamilyCommand,
+  createImageCommands,
+} from "@/components/writeEditor/toolbar";
 import { useCallback, useContext, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import ImageUploader from "@/components/imageUploader/ImageUploader";
-import type { ICommand } from "@uiw/react-md-editor";
 import dynamic from "next/dynamic";
 import { useModal } from "@/hooks/useModal";
 import { useEditorSource } from "@/hooks/post/useEditorSource";
@@ -236,75 +240,10 @@ const WritePage = () => {
     }
   };
 
-  const customCommands: ICommand[] = [
-    {
-      name: "image",
-      keyCommand: "image",
-      buttonProps: { "aria-label": "Add image" },
-      icon: (
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-          <circle cx="8.5" cy="8.5" r="1.5" />
-          <polyline points="21 15 16 10 5 21" />
-        </svg>
-      ),
-      execute: () => {
-        requestImageUpload();
-      },
-    },
-    {
-      name: "image-grid-2",
-      keyCommand: "image-grid-2",
-      buttonProps: { "aria-label": "2열 이미지 그리드" },
-      icon: (
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <rect x="3" y="3" width="8" height="18" rx="1" />
-          <rect x="13" y="3" width="8" height="18" rx="1" />
-        </svg>
-      ),
-      execute: (state) => {
-        openGrid(2, state.selection.start);
-      },
-    },
-    {
-      name: "image-grid-3",
-      keyCommand: "image-grid-3",
-      buttonProps: { "aria-label": "3열 이미지 그리드" },
-      icon: (
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <rect x="2" y="3" width="6" height="18" rx="1" />
-          <rect x="9" y="3" width="6" height="18" rx="1" />
-          <rect x="16" y="3" width="6" height="18" rx="1" />
-        </svg>
-      ),
-      execute: (state) => {
-        openGrid(3, state.selection.start);
-      },
-    },
-  ];
+  const customCommands = createImageCommands({
+    onUpload: requestImageUpload,
+    onOpenGrid: openGrid,
+  });
 
   const header = (
     <WriteHeader
@@ -380,48 +319,13 @@ const WritePage = () => {
             onUploadTriggered={resetImageUploadTrigger}
           />
 
-          {uploadedImages.length > 0 && (
-            <div
-              className={styles.imagePreviewList}
-              role="region"
-              aria-label={`업로드한 사진 ${uploadedImages.length}장`}
-              tabIndex={0}
-            >
-              {uploadedImages.map((url, i) => (
-                <div key={i} className={styles.imagePreviewItem}>
-                  <img src={url} alt="" />
-                  <div className={styles.imagePreviewInfo}>
-                    <span className={styles.imagePreviewIndex}>#{i + 1}</span>
-                    {thumbnailImg === url && (
-                      <span className={styles.imagePreviewThumb}>썸네일</span>
-                    )}
-                  </div>
-                  <label className={styles.imageCaptionLabel}>
-                    캡션
-                    <input
-                      aria-label={`사진 ${i + 1} 캡션`}
-                      placeholder={
-                        imageCaptions.has(url)
-                          ? "사진 아래에 표시할 설명"
-                          : "본문에 없는 사진입니다"
-                      }
-                      disabled={!imageCaptions.has(url)}
-                      value={imageCaptions.get(url) ?? ""}
-                      onChange={(event) => changeCaption(url, event.target.value)}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    aria-label={`사진 ${i + 1} 삭제`}
-                    className={styles.imagePreviewRemove}
-                    onClick={() => removeImage(i)}
-                  >
-                    ✕
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
+          <EditorImageList
+            images={uploadedImages}
+            thumbnail={thumbnailImg}
+            captions={imageCaptions}
+            onCaptionChange={changeCaption}
+            onRemove={removeImage}
+          />
 
           <div
             ref={editorContainerRef}
