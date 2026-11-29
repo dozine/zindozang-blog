@@ -1,5 +1,4 @@
 "use client";
-import { postSlugInputSchema } from "@/lib/zod/post";
 import { normalizePostFont } from "@/lib/utils/post";
 
 import styles from "./writePage.module.css";
@@ -14,17 +13,17 @@ import ImageUploader from "@/components/imageUploader/ImageUploader";
 import type { ICommand } from "@uiw/react-md-editor";
 import dynamic from "next/dynamic";
 import { useModal } from "@/hooks/useModal";
-import { useCreatePost, usePostQuery, useUpdatePost } from "@/queries/post";
+import { usePostQuery } from "@/queries/post";
+import { usePostSubmission } from "@/hooks/post/usePostSubmission";
 import { useCategoriesQuery } from "@/queries/category";
 import { useTagsQuery } from "@/queries/tag";
 import { getErrorMessage } from "@/lib/utils/error";
 import type { TagData } from "@/types/tag";
-import type { UpdatePostRequest } from "@/types/api/post";
 import { DEFAULT_POST_FONT, POST_FONTS } from "@/lib/constants/post";
 import type { PostFont } from "@/types/post";
 import WriteHeader from "@/components/writeHeader/WriteHeader";
 import DraftPicker from "@/components/draftPicker/DraftPicker";
-import { useDraftQuery, useSaveDraft, usePublishDraft } from "@/queries/draft";
+import { useDraftQuery } from "@/queries/draft";
 import type { DraftContent, DraftResponse } from "@/types/api/draft";
 import PostSettingModal from "@/components/postSettingModal/PostSettingModal";
 import PostContent from "@/components/post/PostContent";
@@ -37,22 +36,29 @@ const WritePage = () => {
   const { status, data: session } = useSession();
   const router = useRouter();
   const initializedSlug = useRef<string | null>(null);
-  const { mutateAsync: createPost, isPending: isCreating } = useCreatePost();
-  const { mutateAsync: updatePost, isPending: isUpdating } = useUpdatePost();
-  const { mutateAsync: publishDraft, isPending: isPublishingDraft } = usePublishDraft();
   const searchParams = useSearchParams();
   const draftId = searchParams.get("draft") || "";
   const detachedDraftContent = useRef<DraftContent | null>(null);
   const [draft, setDraft] = useState<DraftResponse | null>(null);
   const [draftLoadedKey, setDraftLoadedKey] = useState("");
   const [draftMessage, setDraftMessage] = useState("");
-  const { mutateAsync: saveDraft, isPending: draftBusy } = useSaveDraft();
   const [showDraftPicker, setShowDraftPicker] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const actionInProgress = useRef(false);
 
   const isEditing: boolean = searchParams.get("edit") === "true";
   const editSlug: string = searchParams.get("slug") || "";
+
+  const {
+    save,
+    publish,
+    isSubmitting,
+    isSavingDraft: draftBusy,
+  } = usePostSubmission({
+    isEditing,
+    editSlug,
+    draft,
+    uploading,
+  });
 
   const isAuthenticated = status === "authenticated";
   const draftKey = `${session?.user?.email ?? "local"}:${draftId}`;
@@ -176,7 +182,6 @@ const WritePage = () => {
 
   const [fontFamily, setFontFamily] = useState<PostFont>(DEFAULT_POST_FONT);
   const [title, setTitle] = useState<string>("");
-  const isSubmitting = isCreating || isUpdating || isPublishingDraft || draftBusy;
 
   const { isOpen: showSettingsModal, openModal, closeModal } = useModal();
 
@@ -246,22 +251,16 @@ const WritePage = () => {
   });
 
   const handleSaveDraft = async () => {
-    if (isEditing || actionInProgress.current || uploading) return;
-    actionInProgress.current = true;
     setDraftMessage("");
     try {
-      const saved = await saveDraft({
-        ...(draft ? { id: draft.id, updatedAt: draft.updatedAt } : {}),
-        content: editorContent,
-      });
-      setDraft(saved);
-      markDraftSaved(editorContent);
+      const result = await save(editorContent);
+      if (result.status !== "success") return;
+      setDraft(result.draft);
+      markDraftSaved(result.content);
       closeModal();
-      if (!draftId) router.replace(`/write?draft=${encodeURIComponent(saved.id)}`);
+      if (!draftId) router.replace(`/write?draft=${encodeURIComponent(result.draft.id)}`);
     } catch (error) {
       setDraftMessage(getErrorMessage(error, "초안을 저장하지 못했습니다."));
-    } finally {
-      actionInProgress.current = false;
     }
   };
 
@@ -294,94 +293,19 @@ const WritePage = () => {
     openModal();
   }, [openModal]);
 
-  const handleFinalPublish = useCallback(async () => {
-    if (actionInProgress.current || uploading) return;
-    if (!title.trim()) return alert("제목을 입력해주세요.");
-    if (!value.trim()) return alert("내용을 입력해주세요.");
-    if (!isEditing) {
-      const validation = postSlugInputSchema.safeParse(slugInput);
-      if (!validation.success) return alert(validation.error.issues[0].message);
-    }
-    actionInProgress.current = true;
-    const tagIds: string[] = tags.map((tag) => tag.id);
-    const finalCatSlug = catSlug || null;
-
+  const handleFinalPublish = async () => {
     try {
-      if (isEditing && editSlug) {
-        const updateBody: UpdatePostRequest = {
-          title,
-          desc: value,
-          fontFamily,
-          img: thumbnailImg ? [thumbnailImg] : [],
-          catSlug: finalCatSlug,
-          tags: tagIds,
-          isPublished,
-        };
-        await updatePost({ slug: editSlug, body: updateBody });
-        clearPostRecovery();
-        alert("게시글이 성공적으로 수정되었습니다.");
-        closeModal();
-        router.push(`/posts/${editSlug}`);
-      } else if (draft) {
-        const data = await publishDraft({
-          id: draft.id,
-          body: {
-            title,
-            desc: value,
-            fontFamily,
-            img: thumbnailImg ? [thumbnailImg] : [],
-            catSlug: finalCatSlug,
-            tags: tagIds,
-            isPublished,
-            updatedAt: draft.updatedAt,
-            slug: slugInput,
-          },
-        });
-        clearPostRecovery();
-        closeModal();
-        router.push(`/posts/${data.slug}`);
-      } else {
-        const createBody = {
-          title,
-          desc: value,
-          fontFamily,
-          img: thumbnailImg ? [thumbnailImg] : [],
-          slug: slugInput,
-          catSlug: finalCatSlug,
-          tags: tagIds,
-          isPublished,
-        };
-        const data = await createPost(createBody);
-        clearPostRecovery();
-        closeModal();
-        router.push(`/posts/${data.slug}`);
-      }
+      const result = await publish(editorContent);
+      if (result.status === "blocked") return;
+      if (result.status === "invalid") return alert(result.message);
+      clearPostRecovery();
+      if (result.updated) alert("게시글이 성공적으로 수정되었습니다.");
+      closeModal();
+      router.push(`/posts/${result.slug}`);
     } catch (err) {
-      console.error("Error submitting post:", err);
       alert(getErrorMessage(err, "게시글 저장 중 오류가 발생했습니다."));
-    } finally {
-      actionInProgress.current = false;
     }
-  }, [
-    isEditing,
-    editSlug,
-    title,
-    value,
-    fontFamily,
-    slugInput,
-    thumbnailImg,
-    catSlug,
-    tags,
-    isPublished,
-    router,
-    closeModal,
-    createPost,
-    updatePost,
-    clearPostRecovery,
-    draft,
-    publishDraft,
-    uploading,
-  ]);
+  };
 
   const customCommands: ICommand[] = [
     {

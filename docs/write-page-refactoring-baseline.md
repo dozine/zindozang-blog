@@ -187,3 +187,30 @@ npx jest src/__test__/use-editor-images.test.tsx src/__test__/write-page.test.ts
 npm run typecheck
 npx eslint src/hooks/post/useEditorImages.ts src/__test__/use-editor-images.test.tsx 'src/app/(editor)/write/page.tsx'
 ```
+
+## 3차 개선 결과
+
+2026-11-29에 요청 변환과 저장 실행을 [usePostSubmission](../src/hooks/post/usePostSubmission.ts)으로 분리했다.
+
+| 항목 | 3차 개선 후 |
+| --- | --- |
+| 요청 조립 | 공통 필드 변환을 한곳에서 처리. 썸네일 배열·태그 ID·빈 분류 변환을 공유 |
+| 모드별 요청 | 수정은 기존 주소를 유지하고, 생성은 입력 주소를 포함하며, 초안 발행은 ID와 updatedAt을 전달 |
+| 검증과 실행 | 제목·본문·주소 검증, 업로드 중 차단, 저장·발행 공통 실행 잠금을 훅에서 관리 |
+| 결과 전달 | 성공·검증 실패·실행 차단을 구분해 반환하고, 요청 오류는 페이지로 전달 |
+| 페이지 책임 | 성공 결과로 복구 기준 갱신·복구본 정리·모달 닫기·안내·화면 이동을 연결 |
+| 페이지 길이 | 653줄에서 577줄로 변경 |
+
+초안 저장은 게시 검증과 구분해 제목·본문이 비어 있어도 허용한다. mutation과 캐시 갱신은 기존 queries 계층에 유지했다. 저장 훅은 라우터나 복구 훅을 참조하지 않는다. 수정 모드에 주소가 없는 경우 생성 요청으로 넘어가지 않고 검증 오류를 반환한다.
+
+검증 결과:
+
+- 아래 4개 테스트 파일의 45개 테스트 통과.
+- 훅 테스트 6개 추가: 신규 요청 필드 변환, 수정 주소 유지, 초안 발행 버전 전달, 빈 초안 저장, 업로드 중 차단, 저장·발행 간 중복 차단과 실패 후 재시도.
+- `npm run typecheck` 통과.
+- 실제 브라우저 동작은 이번 단계에서 수동 검증하지 않음.
+
+```sh
+npx jest src/__test__/use-post-submission.test.tsx src/__test__/write-page.test.tsx src/__test__/post-save-mutations.test.tsx src/__test__/draft-queries.test.tsx --runInBand
+npm run typecheck
+```
