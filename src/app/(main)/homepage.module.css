@@ -6,71 +6,71 @@
   font-family: var(--font-syne), var(--font-noto-sans-kr), sans-serif;
 }
 
-.meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  font-size: 11px;
-  color: #111;
-  font-family: SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
-  padding: 10px 0px;
-}
-
 .left {
-  padding: 40px;
+  container-type: inline-size;
+  min-width: 0;
+  padding: 24px 32px 28px;
   display: flex;
   flex-direction: column;
   border: 1px solid #444;
   height: 100vh;
+  height: 100svh;
   overflow-y: auto;
 }
 
-.title {
+.meta {
   display: flex;
-  flex-direction: column;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  font-family: SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+}
 
-  align-items: center;
-  text-align: center;
-
-  font-weight: 700;
+.title {
+  flex-shrink: 0;
+  padding: 16px 0 22px;
+  border-top: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  font-size: 10cqw;
+  font-weight: 800;
   line-height: 1;
-  padding: 0 20px;
-
-  letter-spacing: 0em;
-  margin-bottom: auto;
-  width: 100%;
-  font-size: clamp(24px, 6cqw, 120px);
+  letter-spacing: -0.065em;
+  white-space: nowrap;
 }
 
 .logoWrap {
   flex: 1;
+  min-height: 240px;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 100%;
+  padding: 24px 0;
 }
 
 .logoWrap svg {
-  max-width: 100% !important;
-  width: clamp(240px, 65%, 480px) !important;
+  display: block;
+  width: min(65%, 320px);
+  max-width: 100%;
   height: auto;
 }
 
 .titleDesc {
-  font-family: SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
-  font-size: 11px;
-  font-weight: 400;
-  line-height: 1.4;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: #111;
-
-  margin-top: auto;
+  flex-shrink: 0;
   width: 100%;
   padding-top: 20px;
-  text-align: justify;
-  word-break: break-all;
+  border-top: 1px solid currentColor;
+  font-family: SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 14px;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
+.signature {
+  display: block;
+  margin-top: 16px;
 }
 
 :global(.dark) .page {
@@ -156,34 +156,23 @@
   }
 
   .left {
-    padding: 24px 0;
-    min-height: 50vh;
+    padding: 20px 24px 28px;
     height: auto;
+    min-height: 70svh;
     overflow-y: visible;
-    justify-content: center;
-    align-items: center;
   }
 
   .title {
-    font-weight: 600;
-    line-height: 0.85;
-    font-size: clamp(24px, 14vw, 100px);
-    margin-bottom: 20px;
+    padding: 14px 0 18px;
   }
-  .meta {
-    font-size: 11px;
-    padding: 10px 20px;
-  }
-  .titleDesc {
-    font-size: 10px;
-    padding: 0 20px;
-  }
+
   .logoWrap {
-    padding: 10px 10px;
+    min-height: 220px;
+    padding: 20px 0;
   }
 
   .logoWrap svg {
-    width: 55% !important;
+    width: min(65%, 240px);
   }
 
   .right {
