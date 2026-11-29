@@ -14,6 +14,7 @@ interface UsePostRecoveryOptions {
   /** Preserve the editor when its server draft has been deleted. */
   replacementContent?: DraftContent | null;
   onRestore: Dispatch<DraftContent>;
+  onRecovered?: () => void;
 }
 
 const serializeRecoveryContent = (content: DraftContent) =>
@@ -32,11 +33,11 @@ export function usePostRecovery({
   serverUpdatedAt,
   replacementContent,
   onRestore,
+  onRecovered,
 }: UsePostRecoveryOptions) {
   const postRecoveryKey = recoveryKey(account, target);
   const [postRecoveryReady, setPostRecoveryReady] = useState<string | null>(null);
   const [postRecoveryMessage, setPostRecoveryMessage] = useState("");
-  const [showRecoveryToast, setShowRecoveryToast] = useState(false);
   const savedSuccessfully = useRef(false);
   const baseline = useRef("");
   const lastPersisted = useRef("");
@@ -45,13 +46,6 @@ export function usePostRecovery({
   const [savedContent, setSavedContent] = useState("");
   const hasChanges =
     postRecoveryReady === postRecoveryKey && serializedPostRecovery !== savedContent;
-
-  const dismissRecoveryToast = useCallback(() => setShowRecoveryToast(false), []);
-  useEffect(() => {
-    if (!showRecoveryToast) return;
-    const timer = window.setTimeout(dismissRecoveryToast, 4000);
-    return () => window.clearTimeout(timer);
-  }, [showRecoveryToast, dismissRecoveryToast]);
 
   useEffect(() => {
     if (!enabled || postRecoveryReady === postRecoveryKey) return;
@@ -74,7 +68,7 @@ export function usePostRecovery({
             // 기존 이름으로 보관한 내용도 손실 없이 새 키로 옮긴다.
             localStorage.setItem(postRecoveryKey, stored);
             localStorage.removeItem(previousKey);
-            setShowRecoveryToast(true);
+            onRecovered?.();
             setPostRecoveryMessage("");
           } else if (!parsed.success) {
             setPostRecoveryMessage("기존 자동 복구 데이터를 읽을 수 없습니다.");
@@ -99,6 +93,7 @@ export function usePostRecovery({
     replacementContent,
     serverUpdatedAt,
     onRestore,
+    onRecovered,
   ]);
 
   useEffect(() => {
@@ -174,8 +169,6 @@ export function usePostRecovery({
 
   return {
     message: postRecoveryMessage,
-    showRecoveryToast,
-    dismissRecoveryToast,
     hasChanges,
     markDraftSaved,
     clearAfterPublish,

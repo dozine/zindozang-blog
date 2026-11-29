@@ -2,6 +2,7 @@ import React from "react";
 import type { ICommand } from "@uiw/react-md-editor";
 import { fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { toast } from "sonner";
 import WritePage from "@/app/(editor)/write/page";
 
 function render(ui: React.ReactElement) {
@@ -14,6 +15,8 @@ function render(ui: React.ReactElement) {
     ),
   });
 }
+
+jest.mock("sonner", () => ({ toast: { success: jest.fn() } }));
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
@@ -265,9 +268,9 @@ test("작성 내용을 다시 열면 복구한다", () => {
   render(<WritePage />);
   expect(screen.getByDisplayValue("임시 제목")).toBeTruthy();
   expect(screen.getByDisplayValue("임시 본문")).toBeTruthy();
-  expect(screen.getByText("작성 중이던 내용을 복구했습니다.")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "복구 알림 닫기" }));
-  expect(screen.queryByText("작성 중이던 내용을 복구했습니다.")).toBeNull();
+  expect(toast.success).toHaveBeenCalledWith("작성 중이던 내용을 복구했습니다.", {
+    id: "post-recovery",
+  });
 });
 
 test("저장 성공 시 복구본을 삭제한다", async () => {

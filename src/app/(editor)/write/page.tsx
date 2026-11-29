@@ -1,4 +1,5 @@
 "use client";
+import { toast } from "sonner";
 import { normalizePostFont } from "@/lib/utils/post";
 
 import styles from "./writePage.module.css";
@@ -164,10 +165,11 @@ const WritePage = () => {
     },
     [isEditing, editSlug, restoreImages, markInitialized]
   );
+  const notifyRecovered = useCallback(() => {
+    toast.success("작성 중이던 내용을 복구했습니다.", { id: "post-recovery" });
+  }, []);
   const {
     message: postRecoveryMessage,
-    showRecoveryToast,
-    dismissRecoveryToast,
     hasChanges,
     markDraftSaved,
     clearAfterPublish: clearPostRecovery,
@@ -181,6 +183,7 @@ const WritePage = () => {
     serverUpdatedAt: !isEditing ? draft?.updatedAt : undefined,
     replacementContent: !isEditing && !draftId ? detachedDraftContent.current : null,
     onRestore: applyRecoveredContent,
+    onRecovered: notifyRecovered,
   });
 
   const handleSaveDraft = async () => {
@@ -282,14 +285,6 @@ const WritePage = () => {
     <>
       {header}
       <main className={styles.container}>
-        {showRecoveryToast && (
-          <div className={styles.recoveryToast} role="status" aria-live="polite">
-            <span>작성 중이던 내용을 복구했습니다.</span>
-            <button type="button" aria-label="복구 알림 닫기" onClick={dismissRecoveryToast}>
-              ×
-            </button>
-          </div>
-        )}
         <fieldset className={styles.editorFields} disabled={isSubmitting}>
           <input
             type="text"
