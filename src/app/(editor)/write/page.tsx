@@ -5,10 +5,13 @@ import { normalizePostFont } from "@/lib/utils/post";
 import styles from "./writePage.module.css";
 import ImageGridPicker from "@/components/imageGridPicker/ImageGridPicker";
 import { arrangeImageGrid } from "@/lib/utils/imageGrid";
-import { findMarkdownImages, removeMarkdownImage, updateImageCaption } from "@/lib/utils/markdownImage";
+import {
+  findMarkdownImages,
+  removeMarkdownImage,
+  updateImageCaption,
+} from "@/lib/utils/markdownImage";
 import { ThemeContext } from "@/context/ThemeContext";
 import { formattingCommands, fontFamilyCommand } from "@/components/writeEditor/toolbar";
-import { postRecoverySchema } from "@/lib/zod/postRecovery";
 import { useCallback, useContext, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -30,9 +33,7 @@ import { useDraftQuery, useSaveDraft, usePublishDraft } from "@/queries/draft";
 import type { DraftContent, DraftResponse } from "@/types/api/draft";
 import PostSettingModal from "@/components/postSettingModal/PostSettingModal";
 import PostContent from "@/components/post/PostContent";
-
-const serializeRecoveryContent = (content: DraftContent) =>
-  JSON.stringify(postRecoverySchema.shape.content.parse(content));
+import { usePostRecovery } from "@/hooks/post/usePostRecovery";
 
 const MDEditor = dynamic(() => import("@uiw/react-md-editor"), { ssr: false });
 
@@ -211,20 +212,7 @@ const WritePage = () => {
   const gridPosition = useRef(0);
   const [triggerImageUpload, setTriggerImageUpload] = useState<boolean>(false);
 
-  const postRecoveryKey = `blog:post-recovery:v1:${session?.user?.email ?? "local"}:${isEditing ? `edit:${editSlug}` : draftId ? `draft:${draftId}` : "new"}`;
-  const [postRecoveryReady, setPostRecoveryReady] = useState<string | null>(null);
-  const [postRecoveryMessage, setPostRecoveryMessage] = useState("");
-  const [showRecoveryToast, setShowRecoveryToast] = useState(false);
-
-  useEffect(() => {
-    if (!showRecoveryToast) return;
-    const timer = window.setTimeout(() => setShowRecoveryToast(false), 4000);
-    return () => window.clearTimeout(timer);
-  }, [showRecoveryToast]);
-  const savedSuccessfully = useRef(false);
-  const baseline = useRef("");
-  const lastPersisted = useRef("");
-  const postRecovery = {
+  const editorContent: DraftContent = {
     slugInput,
     fontFamily,
     title,
@@ -236,133 +224,54 @@ const WritePage = () => {
     isPublished,
     tagInput,
   };
-  const serializedPostRecovery = serializeRecoveryContent(postRecovery);
-
-  useEffect(() => {
-    if (
-      !isAuthenticated ||
-      (!isEditing && draftLoadedKey !== draftKey) ||
-      (isEditing && !postToEdit) ||
-      postRecoveryReady === postRecoveryKey
-    )
-      return;
-    const imgs = postToEdit?.img ?? [];
-    const initial = (!isEditing ? draft?.content : null) ?? {
-      fontFamily: normalizePostFont(postToEdit?.fontFamily),
-      slugInput: isEditing ? (postToEdit?.slug ?? "") : "",
-      title: postToEdit?.title ?? "",
-      value: postToEdit?.desc ?? "",
-      uploadedImages: imgs,
-      thumbnailImg: imgs[0] ?? "",
-      catSlug: postToEdit?.catSlug ?? "",
-      tags: postToEdit?.tags ?? [],
-      isPublished: Boolean(postToEdit?.isPublished),
-      tagInput: "",
-    };
-    baseline.current = serializeRecoveryContent(initial);
-    savedSuccessfully.current = false;
-    const detached = !isEditing && !draftId ? detachedDraftContent.current : null;
-    let restored = detached ?? initial;
-    if (detached) setPostRecoveryMessage("");
-    if (!detached)
-      try {
-        const legacyKey = postRecoveryKey.replace("blog:post-recovery:", "blog:post-draft:");
-        const stored = localStorage.getItem(postRecoveryKey) ?? localStorage.getItem(legacyKey);
-        if (stored) {
-          const parsed = postRecoverySchema.safeParse(JSON.parse(stored));
-          if (
-            parsed.success &&
-            (!draft?.updatedAt || Date.parse(parsed.data.savedAt) > Date.parse(draft.updatedAt))
-          ) {
-            restored = parsed.data.content;
-            // 기존 이름으로 보관한 내용도 손실 없이 새 키로 옮긴다.
-            localStorage.setItem(postRecoveryKey, stored);
-            localStorage.removeItem(legacyKey);
-            setShowRecoveryToast(true);
-            setPostRecoveryMessage("");
-          } else if (!parsed.success) {
-            setPostRecoveryMessage("기존 자동 복구 데이터를 읽을 수 없습니다.");
-          }
-        } else {
-          setPostRecoveryMessage("");
-        }
-      } catch {
-        setPostRecoveryMessage(
-          "자동 복구 데이터를 읽을 수 없습니다. 브라우저 저장소를 확인해주세요."
-        );
-      }
-    detachedDraftContent.current = null;
-    lastPersisted.current = serializeRecoveryContent(detached ? initial : restored);
-    setFontFamily(normalizePostFont(restored.fontFamily));
-    setTitle(restored.title);
-    setValue(restored.value);
-    setUploadedImages(restored.uploadedImages);
-    setThumbnailImg(restored.thumbnailImg);
-    setCatSlug(restored.catSlug);
-    setTags(restored.tags);
-    setIsPublished(restored.isPublished);
-    setSlugInput(isEditing ? (postToEdit?.slug ?? "") : (restored.slugInput ?? ""));
-    setTagInput(restored.tagInput);
-    initializedSlug.current = isEditing ? editSlug : null;
-    setPostRecoveryReady(postRecoveryKey);
-  }, [
-    isAuthenticated,
-    isEditing,
-    editSlug,
-    postToEdit,
-    postRecoveryKey,
-    postRecoveryReady,
-    draftLoadedKey,
-    draftKey,
-    draft,
-  ]);
-
-  useEffect(() => {
-    if (!isAuthenticated || postRecoveryReady !== postRecoveryKey || savedSuccessfully.current)
-      return;
-    if (serializedPostRecovery === lastPersisted.current) return;
-    try {
-      if (serializedPostRecovery === baseline.current) {
-        localStorage.removeItem(postRecoveryKey);
-        lastPersisted.current = serializedPostRecovery;
-        setPostRecoveryMessage("");
-        return;
-      }
-      localStorage.setItem(
-        postRecoveryKey,
-        JSON.stringify({
-          version: 1,
-          savedAt: new Date().toISOString(),
-          content: JSON.parse(serializedPostRecovery),
-        })
-      );
-      lastPersisted.current = serializedPostRecovery;
-      setPostRecoveryMessage("");
-    } catch {
-      setPostRecoveryMessage("자동 보관에 실패했습니다. 브라우저 저장 공간과 설정을 확인해주세요.");
-    }
-  }, [isAuthenticated, postRecoveryKey, postRecoveryReady, serializedPostRecovery]);
-
-  useEffect(() => {
-    if (postRecoveryReady !== postRecoveryKey || serializedPostRecovery === baseline.current)
-      return;
-    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (savedSuccessfully.current) return;
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warnBeforeUnload);
-    return () => window.removeEventListener("beforeunload", warnBeforeUnload);
-  }, [postRecoveryReady, postRecoveryKey, serializedPostRecovery, draft]);
-
-  const clearPostRecovery = useCallback(() => {
-    savedSuccessfully.current = true;
-    try {
-      localStorage.removeItem(postRecoveryKey);
-    } catch {
-      // 게시글 저장은 성공했으므로 이동을 계속한다.
-    }
-  }, [postRecoveryKey]);
+  const initialImages = postToEdit?.img ?? [];
+  const initialContent: DraftContent = (!isEditing ? draft?.content : null) ?? {
+    fontFamily: normalizePostFont(postToEdit?.fontFamily),
+    slugInput: isEditing ? (postToEdit?.slug ?? "") : "",
+    title: postToEdit?.title ?? "",
+    value: postToEdit?.desc ?? "",
+    uploadedImages: initialImages,
+    thumbnailImg: initialImages[0] ?? "",
+    catSlug: postToEdit?.catSlug ?? "",
+    tags: postToEdit?.tags ?? [],
+    isPublished: Boolean(postToEdit?.isPublished),
+    tagInput: "",
+  };
+  const applyRecoveredContent = useCallback(
+    (restored: DraftContent) => {
+      detachedDraftContent.current = null;
+      setFontFamily(normalizePostFont(restored.fontFamily));
+      setTitle(restored.title);
+      setValue(restored.value);
+      setUploadedImages(restored.uploadedImages);
+      setThumbnailImg(restored.thumbnailImg);
+      setCatSlug(restored.catSlug);
+      setTags(restored.tags);
+      setIsPublished(restored.isPublished);
+      setSlugInput(isEditing ? (postToEdit?.slug ?? "") : (restored.slugInput ?? ""));
+      setTagInput(restored.tagInput);
+      initializedSlug.current = isEditing ? editSlug : null;
+    },
+    [isEditing, editSlug, postToEdit?.slug]
+  );
+  const {
+    message: postRecoveryMessage,
+    showRecoveryToast,
+    dismissRecoveryToast,
+    hasChanges,
+    markDraftSaved,
+    clearAfterPublish: clearPostRecovery,
+    removeDraftRecovery,
+  } = usePostRecovery({
+    account: session?.user?.email ?? "local",
+    target: isEditing ? `edit:${editSlug}` : draftId ? `draft:${draftId}` : "new",
+    enabled: isAuthenticated && (isEditing ? !!postToEdit : draftLoadedKey === draftKey),
+    initialContent,
+    content: editorContent,
+    serverUpdatedAt: !isEditing ? draft?.updatedAt : undefined,
+    replacementContent: !isEditing && !draftId ? detachedDraftContent.current : null,
+    onRestore: applyRecoveredContent,
+  });
 
   const handleImagesUploaded = useCallback((imageUrls: string[]) => {
     if (!imageUrls.length) return;
@@ -395,15 +304,10 @@ const WritePage = () => {
     try {
       const saved = await saveDraft({
         ...(draft ? { id: draft.id, updatedAt: draft.updatedAt } : {}),
-        content: postRecovery,
+        content: editorContent,
       });
       setDraft(saved);
-      baseline.current = serializedPostRecovery;
-      try {
-        localStorage.removeItem(postRecoveryKey);
-      } catch {
-        /* Server save succeeded. */
-      }
+      markDraftSaved(editorContent);
       closeModal();
       if (!draftId) router.replace(`/write?draft=${encodeURIComponent(saved.id)}`);
     } catch (error) {
@@ -419,7 +323,7 @@ const WritePage = () => {
       return;
     }
     if (
-      serializedPostRecovery !== baseline.current &&
+      hasChanges &&
       !window.confirm("저장하지 않은 변경사항이 있습니다. 선택한 초안을 불러올까요?")
     )
       return;
@@ -428,15 +332,9 @@ const WritePage = () => {
   };
 
   const handleDeletedDraft = (deleted: DraftResponse) => {
-    const key = `blog:post-recovery:v1:${session?.user?.email ?? "local"}:draft:${deleted.id}`;
-    try {
-      localStorage.removeItem(key);
-      localStorage.removeItem(key.replace("blog:post-recovery:", "blog:post-draft:"));
-    } catch {
-      /* Deletion succeeded; cleanup is best effort. */
-    }
+    removeDraftRecovery(deleted.id);
     if (deleted.id === draft?.id) {
-      detachedDraftContent.current = postRecovery;
+      detachedDraftContent.current = editorContent;
       setDraft(null);
       setShowDraftPicker(false);
       router.replace("/write");
@@ -618,7 +516,9 @@ const WritePage = () => {
     />
   );
 
-  const imageCaptions = new Map(findMarkdownImages(value).map((image) => [image.url, image.caption]));
+  const imageCaptions = new Map(
+    findMarkdownImages(value).map((image) => [image.url, image.caption])
+  );
 
   if (status === "loading" || isLoading) {
     return (
@@ -652,11 +552,7 @@ const WritePage = () => {
         {showRecoveryToast && (
           <div className={styles.recoveryToast} role="status" aria-live="polite">
             <span>작성 중이던 내용을 복구했습니다.</span>
-            <button
-              type="button"
-              aria-label="복구 알림 닫기"
-              onClick={() => setShowRecoveryToast(false)}
-            >
+            <button type="button" aria-label="복구 알림 닫기" onClick={dismissRecoveryToast}>
               ×
             </button>
           </div>
@@ -710,7 +606,11 @@ const WritePage = () => {
                     캡션
                     <input
                       aria-label={`사진 ${i + 1} 캡션`}
-                      placeholder={imageCaptions.has(url) ? "사진 아래에 표시할 설명" : "본문에 없는 사진입니다"}
+                      placeholder={
+                        imageCaptions.has(url)
+                          ? "사진 아래에 표시할 설명"
+                          : "본문에 없는 사진입니다"
+                      }
                       disabled={!imageCaptions.has(url)}
                       value={imageCaptions.get(url) ?? ""}
                       onChange={(event) => {
@@ -752,11 +652,7 @@ const WritePage = () => {
               minHeight={400}
               components={{
                 preview: (source) => (
-                  <PostContent
-                    desc={source}
-                    isDark={theme === "dark"}
-                    fontFamily={fontFamily}
-                  />
+                  <PostContent desc={source} isDark={theme === "dark"} fontFamily={fontFamily} />
                 ),
               }}
               textareaProps={{ "aria-label": "본문", placeholder: "여기에 이야기를 적어보세요…" }}
