@@ -85,3 +85,80 @@ export function fontFamilyCommand(value: PostFont, onChange: (font: PostFont) =>
     ),
   };
 }
+
+interface ImageCommandOptions {
+  onUpload: () => void;
+  onOpenGrid: (columns: 2 | 3, position: number) => void;
+}
+
+export function createImageCommands({ onUpload, onOpenGrid }: ImageCommandOptions): ICommand[] {
+  return [
+    {
+      name: "image",
+      keyCommand: "image",
+      buttonProps: { "aria-label": "Add image" },
+      icon: (
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+          <circle cx="8.5" cy="8.5" r="1.5" />
+          <polyline points="21 15 16 10 5 21" />
+        </svg>
+      ),
+      execute: () => {
+        onUpload();
+      },
+    },
+    {
+      name: "image-grid-2",
+      keyCommand: "image-grid-2",
+      buttonProps: { "aria-label": "2열 이미지 그리드" },
+      icon: (
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+        >
+          <rect x="3" y="3" width="8" height="18" rx="1" />
+          <rect x="13" y="3" width="8" height="18" rx="1" />
+        </svg>
+      ),
+      execute: (state) => {
+        onOpenGrid(2, state.selection.start);
+      },
+    },
+    {
+      name: "image-grid-3",
+      keyCommand: "image-grid-3",
+      buttonProps: { "aria-label": "3열 이미지 그리드" },
+      icon: (
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+        >
+          <rect x="2" y="3" width="6" height="18" rx="1" />
+          <rect x="9" y="3" width="6" height="18" rx="1" />
+          <rect x="16" y="3" width="6" height="18" rx="1" />
+        </svg>
+      ),
+      execute: (state) => {
+        onOpenGrid(3, state.selection.start);
+      },
+    },
+  ];
+}

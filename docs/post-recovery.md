@@ -94,3 +94,12 @@
 npx jest src/__test__/write-page.test.tsx --runInBand
 npm run typecheck
 ```
+
+
+## Sonner 알림 적용
+
+2026-11-30에 직접 만든 복구 토스트를 Sonner로 교체했다. `usePostRecovery`는 `onRecovered` 콜백으로 복구 완료를 알리고, WritePage가 `toast.success`를 호출한다. 복구 훅의 토스트 표시 상태·닫기 함수·타이머와 페이지의 전용 토스트 JSX·CSS는 제거했다.
+
+루트 레이아웃의 `ToastProvider`는 현재 테마를 따르며, 화면 하단 중앙에 닫기 버튼과 4초 자동 닫힘을 제공한다. 복구 알림은 고정 ID를 사용해 중복 표시를 줄인다. 저장소 오류 안내는 기존 화면에 유지하고, 확인이 필요한 이동 경고는 토스트로 바꾸지 않았다.
+
+작성 화면과 복구 훅 테스트 36개 및 타입 검사를 통과했다. 실제 브라우저의 알림 배치·테마·자동 닫힘은 별도 확인 대상이다.

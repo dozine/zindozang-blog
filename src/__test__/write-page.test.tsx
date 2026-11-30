@@ -2,6 +2,8 @@ import React from "react";
 import type { ICommand } from "@uiw/react-md-editor";
 import { fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { toast } from "sonner";
+import type { PostSettingModalProps } from "@/components/postSettingModal/PostSettingModal";
 import WritePage from "@/app/(editor)/write/page";
 
 function render(ui: React.ReactElement) {
@@ -15,6 +17,8 @@ function render(ui: React.ReactElement) {
   });
 }
 
+jest.mock("sonner", () => ({ toast: { success: jest.fn() } }));
+
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 const mockPublishDraft = jest.fn();
@@ -26,6 +30,7 @@ let mockDraftId = "";
 const mockCreate = jest.fn();
 const mockUpdate = jest.fn();
 let mockEditing = false;
+let mockSessionStatus = "authenticated";
 let mockPost: Record<string, unknown> | null = null;
 let mockPostFetched = true;
 let mockCategoryError: Error | null = null;
@@ -38,7 +43,7 @@ jest.mock("next/navigation", () => ({
       mockEditing ? "edit=true&slug=hello" : mockDraftId ? `draft=${mockDraftId}` : ""
     ),
 }));
-jest.mock("next-auth/react", () => ({ useSession: () => ({ status: "authenticated" }) }));
+jest.mock("next-auth/react", () => ({ useSession: () => ({ status: mockSessionStatus }) }));
 jest.mock("@/lib/services/draftService", () => ({
   publishDraft: (...args: unknown[]) => mockPublishDraft(...args),
   loadDraft: (...args: unknown[]) => mockLoadDraft(...args),
@@ -73,9 +78,14 @@ jest.mock("@/queries/tag", () => ({
 }));
 jest.mock(
   "@/components/post/PostContent",
-  () => function MockPostContent({ desc, fontFamily }: { desc: string; fontFamily: string }) {
-    return <div data-testid="post-preview" data-font={fontFamily}>{desc}</div>;
-  }
+  () =>
+    function MockPostContent({ desc, fontFamily }: { desc: string; fontFamily: string }) {
+      return (
+        <div data-testid="post-preview" data-font={fontFamily}>
+          {desc}
+        </div>
+      );
+    }
 );
 jest.mock(
   "next/dynamic",
@@ -141,14 +151,18 @@ jest.mock(
       slugInput,
       setSlugInput,
       isEditing,
-    }: {
-      onPublish: () => void;
-      onSaveDraft?: () => void;
-      feedback?: string;
-      slugInput: string;
-      setSlugInput: (value: string) => void;
-      isEditing: boolean;
-    }) {
+      onClose,
+      catSlug,
+      setCatSlug,
+      tags,
+      setTags,
+      tagInput,
+      setTagInput,
+      isPublished,
+      setIsPublished,
+      thumbnailImg,
+      setThumbnailImg,
+    }: PostSettingModalProps) {
       return (
         <div role="dialog">
           <input
@@ -157,6 +171,30 @@ jest.mock(
             onChange={(event) => setSlugInput(event.target.value)}
             readOnly={isEditing}
           />
+          <input
+            aria-label="설정 카테고리"
+            value={catSlug}
+            onChange={(e) => setCatSlug(e.target.value)}
+          />
+          <input
+            aria-label="설정 태그 입력"
+            value={tagInput}
+            onChange={(e) => setTagInput(e.target.value)}
+          />
+          <input
+            aria-label="설정 썸네일"
+            value={thumbnailImg}
+            onChange={(e) => setThumbnailImg(e.target.value)}
+          />
+          <input
+            aria-label="설정 공개"
+            type="checkbox"
+            checked={isPublished}
+            onChange={(e) => setIsPublished(e.target.checked)}
+          />
+          <output data-testid="설정 태그">{tags.map((tag) => tag.name).join(",")}</output>
+          <button onClick={() => setTags([{ id: "new-tag", name: "새 태그" }])}>태그 변경</button>
+          <button onClick={onClose}>취소</button>
           <button onClick={onPublish}>저장 확인</button>
           {onSaveDraft && <button onClick={onSaveDraft}>초안 저장</button>}
           {feedback && <p role="status">{feedback}</p>}
@@ -177,6 +215,7 @@ beforeEach(() => {
     },
   });
   mockEditing = false;
+  mockSessionStatus = "authenticated";
   mockPost = null;
   mockPostFetched = true;
   mockCategoryError = null;
@@ -258,9 +297,9 @@ test("작성 내용을 다시 열면 복구한다", () => {
   render(<WritePage />);
   expect(screen.getByDisplayValue("임시 제목")).toBeTruthy();
   expect(screen.getByDisplayValue("임시 본문")).toBeTruthy();
-  expect(screen.getByText("작성 중이던 내용을 복구했습니다.")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "복구 알림 닫기" }));
-  expect(screen.queryByText("작성 중이던 내용을 복구했습니다.")).toBeNull();
+  expect(toast.success).toHaveBeenCalledWith("작성 중이던 내용을 복구했습니다.", {
+    id: "post-recovery",
+  });
 });
 
 test("저장 성공 시 복구본을 삭제한다", async () => {
@@ -652,4 +691,105 @@ test("직접 입력한 주소는 게시 요청에 전달하고 초안 저장에�
       expect.objectContaining({ slug: "Custom Address" })
     )
   );
+});
+
+test("수정 글 재조회가 작성 중인 제목과 본문을 덮어쓰지 않는다", () => {
+  mockEditing = true;
+  mockPost = {
+    title: "서버 제목",
+    desc: "서버 본문",
+    img: [],
+    tags: [],
+    catSlug: null,
+    isPublished: false,
+  };
+  const { rerender } = render(<WritePage />);
+  fireEvent.change(screen.getByPlaceholderText("Title"), { target: { value: "편집 제목" } });
+  fireEvent.change(screen.getByRole("textbox", { name: "본문" }), {
+    target: { value: "편집 본문" },
+  });
+  mockPost = { ...mockPost, title: "재조회 제목", desc: "재조회 본문" };
+  rerender(<WritePage />);
+  expect((screen.getByPlaceholderText("Title") as HTMLInputElement).value).toBe("편집 제목");
+  expect((screen.getByRole("textbox", { name: "본문" }) as HTMLTextAreaElement).value).toBe(
+    "편집 본문"
+  );
+});
+
+test("미인증 사용자는 편집 화면을 표시하지 않고 홈으로 이동한다", () => {
+  mockSessionStatus = "unauthenticated";
+  render(<WritePage />);
+  expect(screen.queryByPlaceholderText("Title")).toBeNull();
+  expect(mockPush).toHaveBeenCalledWith("/");
+});
+
+test("설정 취소는 모달을 열기 전 값으로 복원하고 제목·본문과 복구본을 유지한다", () => {
+  const initial = {
+    slugInput: "original",
+    title: "작성 제목",
+    value: "작성 본문",
+    fontFamily: "serif",
+    uploadedImages: ["/before.png"],
+    thumbnailImg: "/before.png",
+    catSlug: "before",
+    tags: [{ id: "old", name: "기존 태그" }],
+    isPublished: true,
+    tagInput: "기존 입력",
+  };
+  localStorage.setItem(
+    newPostRecoveryKey,
+    JSON.stringify({ version: 1, savedAt: new Date().toISOString(), content: initial })
+  );
+  render(<WritePage />);
+  fireEvent.click(screen.getByRole("button", { name: "저장 및 게시" }));
+  fireEvent.change(screen.getByLabelText("게시글 주소"), { target: { value: "changed" } });
+  fireEvent.change(screen.getByLabelText("설정 카테고리"), { target: { value: "changed" } });
+  fireEvent.change(screen.getByLabelText("설정 태그 입력"), { target: { value: "changed" } });
+  fireEvent.change(screen.getByLabelText("설정 썸네일"), { target: { value: "/changed.png" } });
+  fireEvent.click(screen.getByLabelText("설정 공개"));
+  fireEvent.click(screen.getByRole("button", { name: "태그 변경" }));
+  fireEvent.click(screen.getByRole("button", { name: "취소" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(JSON.parse(localStorage.getItem(newPostRecoveryKey)!).content).toEqual(initial);
+  expect((screen.getByPlaceholderText("Title") as HTMLInputElement).value).toBe("작성 제목");
+  expect((screen.getByLabelText("본문") as HTMLTextAreaElement).value).toBe("작성 본문");
+  fireEvent.click(screen.getByRole("button", { name: "저장 및 게시" }));
+  expect((screen.getByLabelText("게시글 주소") as HTMLInputElement).value).toBe("original");
+  expect((screen.getByLabelText("설정 카테고리") as HTMLInputElement).value).toBe("before");
+  expect(screen.getByTestId("설정 태그").textContent).toBe("기존 태그");
+});
+
+test("초안 저장 실패 후 취소하면 설정을 복원하고 다음 열기에서 오류를 지운다", async () => {
+  mockSaveDraft.mockRejectedValueOnce(new Error("초안 실패"));
+  render(<WritePage />);
+  fireEvent.click(screen.getByRole("button", { name: "저장 및 게시" }));
+  fireEvent.change(screen.getByLabelText("게시글 주소"), { target: { value: "changed" } });
+  fireEvent.click(screen.getByRole("button", { name: "초안 저장" }));
+  await waitFor(() => expect(screen.getAllByText("초안 실패").length).toBeGreaterThan(0));
+  fireEvent.click(screen.getByRole("button", { name: "취소" }));
+  fireEvent.click(screen.getByRole("button", { name: "저장 및 게시" }));
+  expect((screen.getByLabelText("게시글 주소") as HTMLInputElement).value).toBe("");
+  expect(screen.queryByText("초안 실패")).toBeNull();
+});
+
+test("여러 사진을 게시한 뒤 수정 화면에서도 목록·캡션·썸네일 후보를 유지한다", async () => {
+  mockCreate.mockResolvedValue({ slug: "photos" });
+  const { unmount } = render(<WritePage />);
+  fireEvent.change(screen.getByPlaceholderText("Title"), { target: { value: "사진 글" } });
+  fireEvent.click(screen.getByRole("button", { name: "여러 장 완료" }));
+  fireEvent.change(screen.getByLabelText("사진 1 캡션"), { target: { value: "첫 사진 설명" } });
+  fireEvent.click(screen.getByRole("button", { name: "저장 및 게시" }));
+  fireEvent.change(screen.getByLabelText("설정 썸네일"), { target: { value: "/second.png" } });
+  fireEvent.click(screen.getByRole("button", { name: "저장 확인" }));
+  await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/posts/photos"));
+  const saved = mockCreate.mock.calls[0][0];
+  expect(saved.img).toEqual(["/second.png", "/first.png"]);
+  unmount();
+  mockEditing = true;
+  mockPost = { ...saved, slug: "hello", tags: [] };
+  render(<WritePage />);
+  expect(screen.getByRole("region", { name: "업로드한 사진 2장" })).toBeTruthy();
+  expect((screen.getByLabelText("사진 2 캡션") as HTMLInputElement).value).toBe("첫 사진 설명");
+  fireEvent.click(screen.getByRole("button", { name: "수정 반영" }));
+  expect((screen.getByLabelText("설정 썸네일") as HTMLInputElement).value).toBe("/second.png");
 });

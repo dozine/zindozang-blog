@@ -58,147 +58,10 @@
   border-bottom: 1px solid var(--soft-textColor);
 }
 
-.imagePreviewList {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 10px;
-  margin-bottom: 20px;
-  min-width: 0;
-  max-width: 100%;
-  overflow-x: auto;
-  padding-bottom: 8px;
-  overscroll-behavior-x: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--softTextColor) transparent;
-}
-
-.imagePreviewList:focus-visible {
-  outline: 2px solid #b66b42;
-  outline-offset: 3px;
-}
-
-.imagePreviewItem {
-  position: relative;
-  flex: 0 0 240px;
-  width: 240px;
-  border: 1px solid #e0e0e0;
-  border-radius: 12px;
-  overflow: hidden;
-}
-
-.imagePreviewItem img {
-  width: 100%;
-  height: 120px;
-  display: block;
-  object-fit: cover;
-}
-
-.imagePreviewInfo {
-  position: absolute;
-  top: 97px;
-  left: 0;
-  right: 0;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 3px 6px;
-  background: rgba(0, 0, 0, 0.45);
-}
-
-.imageCaptionLabel {
-  display: grid;
-  gap: 6px;
-  padding: 12px;
-  color: var(--softTextColor);
-  font-size: 12px;
-}
-
-.imageCaptionLabel input {
-  min-width: 0;
-  width: 100%;
-  box-sizing: border-box;
-  padding: 8px 10px;
-  border: 1px solid var(--softTextColor);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--textColor);
-  font: inherit;
-}
-
-.imageCaptionLabel input:focus-visible {
-  outline: 2px solid #f9a03f;
-  outline-offset: 2px;
-}
-
-.imagePreviewIndex {
-  font-size: 10px;
-  color: rgba(255, 255, 255, 0.7);
-  font-family: monospace;
-}
-
-.imagePreviewThumb {
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: #f9a03f;
-  text-transform: uppercase;
-}
-
-.imagePreviewRemove {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 18px;
-  height: 18px;
-  background: rgba(0, 0, 0, 0.5);
-  border: none;
-  border-radius: 50%;
-  color: white;
-  font-size: 9px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.2s ease;
-}
-
-.imagePreviewRemove:hover {
-  background: rgba(220, 50, 50, 0.8);
-}
-
 .postRecoveryStatus {
   color: color-mix(in srgb, var(--softTextColor) 75%, var(--bg));
   font-size: 12px;
   min-height: 20px;
-}
-
-.recoveryToast {
-  position: fixed;
-  bottom: 28px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  width: max-content;
-  max-width: calc(100vw - 40px);
-  padding: 12px 16px;
-  border: 1px solid #444;
-  border-radius: 10px;
-  background: var(--bg);
-  color: var(--textColor);
-  box-shadow: 0 4px 20px rgb(0 0 0 / 10%);
-  font-size: 13px;
-}
-
-.recoveryToast button {
-  border: none;
-  background: transparent;
-  color: var(--softTextColor);
-  font-size: 20px;
-  cursor: pointer;
-  padding: 2px 4px;
 }
 
 .editorContainer {
@@ -215,7 +78,7 @@
   --color-fg-default: var(--textColor);
   --color-canvas-default: var(--bg);
   border: 1px solid var(--editor-border);
-  border-radius: 12px;
+  border-radius: 0;
   box-shadow: 0 6px 24px rgb(0 0 0 / 3%);
 }
 
@@ -223,14 +86,14 @@
   padding: 10px 12px;
   gap: 8px;
   background: color-mix(in srgb, var(--softTextColor) 4%, var(--bg));
-  border-radius: 12px 12px 0 0;
+  border-radius: 0;
 }
 
 .editorContainer :global(.w-md-editor-toolbar li > button) {
   width: 30px;
   height: 30px;
   margin: 0;
-  border-radius: 6px;
+  border-radius: 0;
   color: var(--softTextColor);
   transition:
     background-color 150ms ease,
@@ -254,7 +117,7 @@
 }
 
 .editorContainer :global(.w-md-editor-toolbar-child) {
-  border-radius: 8px;
+  border-radius: 0;
   padding: 4px;
   z-index: 10;
   max-height: 320px;
@@ -294,7 +157,7 @@
 
 .editorContainer :global(.w-md-editor-bar) {
   color: var(--softTextColor);
-  border-radius: 0 0 12px 12px;
+  border-radius: 0;
 }
 
 @media screen and (max-width: 768px) {
