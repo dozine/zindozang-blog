@@ -156,7 +156,11 @@ const PostSettingModal = ({
           </p>
         )}
         <div className={styles.modalActions}>
-          <button className={styles.cancelButton} onClick={onClose} disabled={isSubmitting}>
+          <button
+            className={styles.cancelButton}
+            onClick={onClose}
+            disabled={isSubmitting || isCreatingTag}
+          >
             취소
           </button>
           {!isEditing && onSaveDraft && (

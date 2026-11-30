@@ -61,6 +61,7 @@ test("태그 생성 중에는 설정 변경과 초안 저장·게시를 막고 �
     true
   );
   expect(screen.getByLabelText(/게시글 주소/).closest("fieldset")?.disabled).toBe(true);
+  expect((screen.getByRole("button", { name: "취소" }) as HTMLButtonElement).disabled).toBe(true);
   mockCreatingTag = false;
   rerender(<Fixture />);
   expect((screen.getByRole("button", { name: "초안 저장" }) as HTMLButtonElement).disabled).toBe(

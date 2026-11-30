@@ -3,6 +3,7 @@ import type { ICommand } from "@uiw/react-md-editor";
 import { fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "sonner";
+import type { PostSettingModalProps } from "@/components/postSettingModal/PostSettingModal";
 import WritePage from "@/app/(editor)/write/page";
 
 function render(ui: React.ReactElement) {
@@ -150,14 +151,18 @@ jest.mock(
       slugInput,
       setSlugInput,
       isEditing,
-    }: {
-      onPublish: () => void;
-      onSaveDraft?: () => void;
-      feedback?: string;
-      slugInput: string;
-      setSlugInput: (value: string) => void;
-      isEditing: boolean;
-    }) {
+      onClose,
+      catSlug,
+      setCatSlug,
+      tags,
+      setTags,
+      tagInput,
+      setTagInput,
+      isPublished,
+      setIsPublished,
+      thumbnailImg,
+      setThumbnailImg,
+    }: PostSettingModalProps) {
       return (
         <div role="dialog">
           <input
@@ -166,6 +171,30 @@ jest.mock(
             onChange={(event) => setSlugInput(event.target.value)}
             readOnly={isEditing}
           />
+          <input
+            aria-label="설정 카테고리"
+            value={catSlug}
+            onChange={(e) => setCatSlug(e.target.value)}
+          />
+          <input
+            aria-label="설정 태그 입력"
+            value={tagInput}
+            onChange={(e) => setTagInput(e.target.value)}
+          />
+          <input
+            aria-label="설정 썸네일"
+            value={thumbnailImg}
+            onChange={(e) => setThumbnailImg(e.target.value)}
+          />
+          <input
+            aria-label="설정 공개"
+            type="checkbox"
+            checked={isPublished}
+            onChange={(e) => setIsPublished(e.target.checked)}
+          />
+          <output data-testid="설정 태그">{tags.map((tag) => tag.name).join(",")}</output>
+          <button onClick={() => setTags([{ id: "new-tag", name: "새 태그" }])}>태그 변경</button>
+          <button onClick={onClose}>취소</button>
           <button onClick={onPublish}>저장 확인</button>
           {onSaveDraft && <button onClick={onSaveDraft}>초안 저장</button>}
           {feedback && <p role="status">{feedback}</p>}
@@ -692,4 +721,53 @@ test("미인증 사용자는 편집 화면을 표시하지 않고 홈으로 이�
   render(<WritePage />);
   expect(screen.queryByPlaceholderText("Title")).toBeNull();
   expect(mockPush).toHaveBeenCalledWith("/");
+});
+
+test("설정 취소는 모달을 열기 전 값으로 복원하고 제목·본문과 복구본을 유지한다", () => {
+  const initial = {
+    slugInput: "original",
+    title: "작성 제목",
+    value: "작성 본문",
+    fontFamily: "serif",
+    uploadedImages: ["/before.png"],
+    thumbnailImg: "/before.png",
+    catSlug: "before",
+    tags: [{ id: "old", name: "기존 태그" }],
+    isPublished: true,
+    tagInput: "기존 입력",
+  };
+  localStorage.setItem(
+    newPostRecoveryKey,
+    JSON.stringify({ version: 1, savedAt: new Date().toISOString(), content: initial })
+  );
+  render(<WritePage />);
+  fireEvent.click(screen.getByRole("button", { name: "저장 및 게시" }));
+  fireEvent.change(screen.getByLabelText("게시글 주소"), { target: { value: "changed" } });
+  fireEvent.change(screen.getByLabelText("설정 카테고리"), { target: { value: "changed" } });
+  fireEvent.change(screen.getByLabelText("설정 태그 입력"), { target: { value: "changed" } });
+  fireEvent.change(screen.getByLabelText("설정 썸네일"), { target: { value: "/changed.png" } });
+  fireEvent.click(screen.getByLabelText("설정 공개"));
+  fireEvent.click(screen.getByRole("button", { name: "태그 변경" }));
+  fireEvent.click(screen.getByRole("button", { name: "취소" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(JSON.parse(localStorage.getItem(newPostRecoveryKey)!).content).toEqual(initial);
+  expect((screen.getByPlaceholderText("Title") as HTMLInputElement).value).toBe("작성 제목");
+  expect((screen.getByLabelText("본문") as HTMLTextAreaElement).value).toBe("작성 본문");
+  fireEvent.click(screen.getByRole("button", { name: "저장 및 게시" }));
+  expect((screen.getByLabelText("게시글 주소") as HTMLInputElement).value).toBe("original");
+  expect((screen.getByLabelText("설정 카테고리") as HTMLInputElement).value).toBe("before");
+  expect(screen.getByTestId("설정 태그").textContent).toBe("기존 태그");
+});
+
+test("초안 저장 실패 후 취소하면 설정을 복원하고 다음 열기에서 오류를 지운다", async () => {
+  mockSaveDraft.mockRejectedValueOnce(new Error("초안 실패"));
+  render(<WritePage />);
+  fireEvent.click(screen.getByRole("button", { name: "저장 및 게시" }));
+  fireEvent.change(screen.getByLabelText("게시글 주소"), { target: { value: "changed" } });
+  fireEvent.click(screen.getByRole("button", { name: "초안 저장" }));
+  await waitFor(() => expect(screen.getAllByText("초안 실패").length).toBeGreaterThan(0));
+  fireEvent.click(screen.getByRole("button", { name: "취소" }));
+  fireEvent.click(screen.getByRole("button", { name: "저장 및 게시" }));
+  expect((screen.getByLabelText("게시글 주소") as HTMLInputElement).value).toBe("");
+  expect(screen.queryByText("초안 실패")).toBeNull();
 });

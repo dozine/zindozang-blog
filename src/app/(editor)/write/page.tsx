@@ -136,6 +136,15 @@ const WritePage = () => {
   const [tagInput, setTagInput] = useState<string>("");
 
   const { isOpen: showSettingsModal, openModal, closeModal } = useModal();
+  const settingsBeforeOpen = useRef<Pick<
+    DraftContent,
+    "slugInput" | "catSlug" | "tags" | "isPublished" | "thumbnailImg" | "tagInput"
+  > | null>(null);
+
+  useEffect(() => {
+    settingsBeforeOpen.current = null;
+    closeModal();
+  }, [source.target.key, session?.user?.email, closeModal]);
 
   const editorContent: DraftContent = {
     slugInput,
@@ -193,6 +202,7 @@ const WritePage = () => {
       if (result.status !== "success") return;
       setDraft(result.draft);
       markDraftSaved(result.content);
+      settingsBeforeOpen.current = null;
       closeModal();
       if (!draftId) router.replace(`/write?draft=${encodeURIComponent(result.draft.id)}`);
     } catch (error) {
@@ -224,10 +234,33 @@ const WritePage = () => {
     }
   };
 
-  const handlePublishClick = useCallback(() => {
+  const handlePublishClick = () => {
+    settingsBeforeOpen.current = {
+      slugInput,
+      catSlug,
+      tags: [...tags],
+      isPublished,
+      thumbnailImg,
+      tagInput,
+    };
     setDraftMessage("");
     openModal();
-  }, [openModal]);
+  };
+
+  const handleCancelSettings = () => {
+    const previous = settingsBeforeOpen.current;
+    if (previous) {
+      setSlugInput(previous.slugInput);
+      setCatSlug(previous.catSlug);
+      setTags(previous.tags);
+      setIsPublished(previous.isPublished);
+      setThumbnailImg(previous.thumbnailImg);
+      setTagInput(previous.tagInput);
+    }
+    settingsBeforeOpen.current = null;
+    setDraftMessage("");
+    closeModal();
+  };
 
   const handleFinalPublish = async () => {
     try {
@@ -236,6 +269,7 @@ const WritePage = () => {
       if (result.status === "invalid") return alert(result.message);
       clearPostRecovery();
       if (result.updated) alert("게시글이 성공적으로 수정되었습니다.");
+      settingsBeforeOpen.current = null;
       closeModal();
       router.push(`/posts/${result.slug}`);
     } catch (err) {
@@ -374,7 +408,7 @@ const WritePage = () => {
             postTitle={title}
             slugInput={slugInput}
             setSlugInput={setSlugInput}
-            onClose={closeModal}
+            onClose={handleCancelSettings}
             catSlug={catSlug}
             setCatSlug={setCatSlug}
             isPublished={isPublished}
