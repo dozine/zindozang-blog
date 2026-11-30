@@ -70,12 +70,21 @@ model Tag {
   name  String  @unique
   posts PostTag[]
 }
+enum PostStatus {
+  DRAFT
+  PUBLISHED
+}
+
 model Post {
   id        String    @id @default(cuid()) @map("_id")
   createdAt DateTime  @default(now())
+  updatedAt DateTime? @default(now()) @updatedAt
+  status    PostStatus? @default(PUBLISHED)
   slug      String    @unique
+  draftSlug String?
   title     String
   desc      String
+  fontFamily String? @default("serif")
   img       String[]
   views     Int       @default(0)
   isPublished Boolean   @default(true)
@@ -112,4 +121,14 @@ model SiteStats {
   id           String   @id @default(cuid()) @map("_id")
   totalVisitors Int     @default(0)
   lastUpdated  DateTime @updatedAt
+}
+// Daily first-entry attribution, counted alongside Visitor once per visited cookie.
+model VisitorAttribution {
+  id          String @id @default(cuid()) @map("_id")
+  date        String
+  source      String
+  landingPath String
+  count       Int    @default(0)
+
+  @@unique([date, source, landingPath])
 }

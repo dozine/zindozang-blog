@@ -1,24 +1,17 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { useSession } from "next-auth/react";
 import styles from "./categoryList.module.css";
-import AddCategoryModal from "../modal/categoryModal/AddCategoryModal";
-import DeleteCategoryModal from "../modal/categoryModal/DeleteCategoryModal";
 import type { CategoryData } from "@/types/category";
 import { useHorizontalScroll } from "@/hooks/category/useHorizontalScroll";
-import { useFetchCategories } from "@/hooks/category/useFetchCategories";
-import { useModal } from "@/hooks/useModal";
+import { useCategoriesQuery } from "@/queries/category";
 
 interface CategoryListClientProps {
   initialCategories: CategoryData[];
 }
 
 const CategoryListClient = ({ initialCategories }: CategoryListClientProps) => {
-  const { status } = useSession();
-
-  const { categories, error, isLoading, refreshCategories } = useFetchCategories(initialCategories);
+  const { data: categories = [], error, isLoading } = useCategoriesQuery(true, initialCategories);
   const {
     sliderRef,
     handleMouseDown,
@@ -28,21 +21,8 @@ const CategoryListClient = ({ initialCategories }: CategoryListClientProps) => {
     handleTouchMove,
   } = useHorizontalScroll();
 
-  const [menuOpen, setMenuOpen] = useState<boolean>(false);
-  const {
-    isOpen: isAddModalOpen,
-    openModal: openAddModal,
-    closeModal: closeAddModal,
-  } = useModal(false);
-
-  const {
-    isOpen: isDeleteModalOpen,
-    openModal: openDeleteModal,
-    closeModal: closeDeleteModal,
-  } = useModal(false);
-
   if (error) {
-    return <div>오류 발생 : {error} </div>;
+    return <div>카테고리를 불러올 수 없습니다.</div>;
   }
 
   if (isLoading && categories.length === 0) {
@@ -51,33 +31,6 @@ const CategoryListClient = ({ initialCategories }: CategoryListClientProps) => {
 
   return (
     <div className={styles.container}>
-      {status === "authenticated" && (
-        <div className={styles.menuContainer}>
-          <div className={styles.menuWrapper}>
-            <button className={styles.menuButton} onClick={() => setMenuOpen(!menuOpen)}>
-              카테고리 관리
-            </button>
-            {menuOpen && (
-              <div className={styles.menu}>
-                <button onClick={openAddModal}>추가하기</button>
-                <button onClick={openDeleteModal}>삭제하기</button>
-                <AddCategoryModal
-                  isOpen={isAddModalOpen}
-                  onClose={closeAddModal}
-                  onSuccess={refreshCategories}
-                />
-                <DeleteCategoryModal
-                  isOpen={isDeleteModalOpen}
-                  onClose={closeDeleteModal}
-                  onSuccess={refreshCategories}
-                  categories={categories}
-                />
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
       <div className={styles.sliderContainer}>
         {/* 왼쪽 레이블 */}
         <div className={styles.label}>
@@ -100,11 +53,7 @@ const CategoryListClient = ({ initialCategories }: CategoryListClientProps) => {
               <span className={styles.categoryText}>All</span>
             </Link>
             {categories.map((item) => (
-              <Link
-                href={`/blog?cat=${item.slug}`}
-                className={styles.category}
-                key={item.id}
-              >
+              <Link href={`/blog?cat=${item.slug}`} className={styles.category} key={item.id}>
                 <span className={styles.categoryText}>{item.title}</span>
               </Link>
             ))}

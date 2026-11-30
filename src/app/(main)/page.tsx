@@ -34,17 +34,15 @@ export default async function HomePage() {
           <span>{dateStr}</span>
           <span>Seoul. KR</span>
         </div>
-        <h1 className={styles.title}>
-          <span className={styles.titleRight}>ZiNDOZANG</span>
-        </h1>
-        <div className={styles.logoWrap}>
-          <ZindozangLogo />
+        <h1 className={styles.title}>ZiNDOZANG</h1>
+        <div className={styles.logoWrap} aria-hidden="true">
+          <ZindozangLogo size={320} />
         </div>
-        <div className={styles.titleDesc}>
-          {`ZINDOZANG IS MY PERSONAL ARCHIVE — THE LIFE AND RAW THOUGHTS OF A DEVELOPER BASED IN
-          SEOUL. NO NEWSLETTERS. NO ALGORITHMS. NO FILTERS. WON'T WRITE OFTEN, BUT I'LL WRITE WHEN
-          IT MATTERS. INSPIRED BY BRUTALISM. DJ PUMP THIS PARTY!`}
-        </div>
+        <p className={styles.titleDesc}>
+          THINGS I BUILD. THINGS I NOTICE. THINGS I CAN’T QUITE EXPLAIN.
+          <br />A PERSONAL ARCHIVE, STILL IN PROGRESS.
+          <span className={styles.signature}>DJ PUMP THIS PARTY!</span>
+        </p>
       </div>
       <div className={styles.right}>
         <Link href="/blog" className={styles.catItem}>

@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useTagsQuery } from "@/queries/tag";
 import TagList from "@/components/tagList/TagList";
 import styles from "./tagsPage.module.css";
 import type { TagWithPostCount } from "@/types/tag";
@@ -12,19 +12,11 @@ interface TagsPageClientProps {
 
 const TagsPageClient = ({ allTags, selectedTags }: TagsPageClientProps) => {
   const { handleTagClick } = useTagSelection();
-  const [tags, setTags] = useState<TagWithPostCount[]>(allTags);
+  const { data: tags = allTags } = useTagsQuery(true, allTags);
 
-  const handleTagDelete = (deletedTagId: string) => {
-    setTags((prevTags) => prevTags.filter((tag) => tag.id !== deletedTagId));
-  };
   return (
     <div className={styles.container}>
-      <TagList
-        tags={tags}
-        selectedTags={selectedTags}
-        onTagClick={handleTagClick}
-        onTagDelete={handleTagDelete}
-      />
+      <TagList tags={tags} selectedTags={selectedTags} onTagClick={handleTagClick} />
     </div>
   );
 };

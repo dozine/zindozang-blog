@@ -1,9 +1,11 @@
+import { API_ENDPOINTS } from "@/lib/api/endpoints";
+import { categoryListResponseSchema, createCategoryResponseSchema } from "@/lib/zod/category";
+import { parseApiResponse, readApiError } from "@/lib/zod/response";
 import { getErrorMessage } from "@/lib/utils/error";
 import type {
   CategoryListResponse,
   CategoryResponse,
   CreateCategoryRequest,
-  CreateCategoryResponse,
   DeleteCategoryRequest,
 } from "@/types/api/category";
 
@@ -15,11 +17,11 @@ interface CategoryResult {
 
 export async function fetchCategories(): Promise<CategoryListResponse> {
   try {
-    const res = await fetch("/api/categories", { cache: "no-store" });
+    const res = await fetch(API_ENDPOINTS.categories.list, { cache: "no-store" });
     if (!res.ok) {
       throw new Error("카테고리를 불러올 수 없습니다.");
     }
-    return await res.json();
+    return await parseApiResponse(res, categoryListResponseSchema);
   } catch (error) {
     console.error("API 카테고리 목록 조회 오류:", error);
     throw new Error(getErrorMessage(error, "서버 통신 중 오류가 발생했습니다."));
@@ -40,20 +42,19 @@ export async function addCategory(title: string): Promise<CategoryResult> {
 
   try {
     const body: CreateCategoryRequest = { title, slug };
-    const res = await fetch("/api/categories", {
+    const res = await fetch(API_ENDPOINTS.categories.list, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
 
     if (!res.ok) {
-      const errorData = await res.json().catch(() => ({}));
       return {
         success: false,
-        error: errorData.message || `카테고리 추가 실패 (${res.status})`,
+        error: await readApiError(res, `카테고리 추가 실패 (${res.status})`),
       };
     }
-    const result: CreateCategoryResponse = await res.json();
+    const result = await parseApiResponse(res, createCategoryResponseSchema);
     return { success: true, category: result.category };
   } catch (error) {
     console.error("API 카테고리 추가 오류:", error);
@@ -68,15 +69,14 @@ export async function deleteCategory(
   categoryId: DeleteCategoryRequest["id"]
 ): Promise<CategoryResult> {
   try {
-    const res = await fetch(`/api/categories?id=${categoryId}`, {
+    const res = await fetch(API_ENDPOINTS.categories.byId(categoryId), {
       method: "DELETE",
     });
 
     if (!res.ok) {
-      const errorData = await res.json().catch(() => ({}));
       return {
         success: false,
-        error: errorData.message || `카테고리 삭제 실패 (${res.status})`,
+        error: await readApiError(res, `카테고리 삭제 실패 (${res.status})`),
       };
     }
 

@@ -1,21 +1,32 @@
+import { API_ENDPOINTS } from "@/lib/api/endpoints";
+import { trackVisitorResponseSchema, visitorStatsResponseSchema } from "@/lib/zod/visitor";
+import { parseApiResponse } from "@/lib/zod/response";
 import type { GetVisitorStatsResponse, TrackVisitorResponse } from "@/types/api/visitor";
 
 export const visitorService = {
   trackVisitor: async (): Promise<TrackVisitorResponse> => {
-    const response = await fetch("/api/visitor", {
+    const response = await fetch(API_ENDPOINTS.visitor, {
       method: "POST",
       credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        referrer: typeof document === "undefined" ? "" : document.referrer.slice(0, 2048),
+        landingPath:
+          typeof window === "undefined" || window.location.pathname.length > 512
+            ? "/"
+            : window.location.pathname,
+      }),
     });
 
     if (!response.ok) {
       throw new Error("Failed to track visitor");
     }
 
-    return response.json();
+    return parseApiResponse(response, trackVisitorResponseSchema);
   },
 
   getStats: async (): Promise<GetVisitorStatsResponse> => {
-    const response = await fetch("/api/visitor", {
+    const response = await fetch(API_ENDPOINTS.visitor, {
       method: "GET",
     });
 
@@ -23,6 +34,6 @@ export const visitorService = {
       throw new Error("Failed to get visitor stats");
     }
 
-    return response.json();
+    return parseApiResponse(response, visitorStatsResponseSchema);
   },
 };

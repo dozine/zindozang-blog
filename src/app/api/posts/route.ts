@@ -1,8 +1,12 @@
+import { randomUUID } from "crypto";
+import { resolvePostSlug } from "@/lib/utils/slug";
+import { DEFAULT_POST_FONT } from "@/lib/constants/post";
+import { publishedPostWhere } from "@/lib/data/postStatus";
 import { getAuthSession } from "@/lib/services/authService";
 import prisma from "@/lib/db/prisma";
 import { toPostResponse } from "@/lib/serializers/responses";
-import { createPostSchema } from "@/lib/validation/schemas";
-import { validateJsonBody } from "@/lib/validation/request";
+import { createPostSchema } from "@/lib/zod/post";
+import { parseApiRequest } from "@/lib/zod/request";
 import { Prisma, Tag } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -38,9 +42,7 @@ export const GET = async (req: NextRequest) => {
   const page: number = pageParam ? parseInt(pageParam, 10) : 1;
   const skip: number = Math.max(0, POST_PER_PAGE * (page - 1));
 
-  const selectedTags: string[] = tagsParam
-    ? tagsParam.split(".").filter((tag) => tag !== "")
-    : [];
+  const selectedTags: string[] = tagsParam ? tagsParam.split(".").filter((tag) => tag !== "") : [];
   let where: Prisma.PostWhereInput = {
     isPublished: true,
     ...(cat && { catSlug: cat }),
@@ -70,6 +72,8 @@ export const GET = async (req: NextRequest) => {
       };
     }
   }
+
+  where = { AND: [where, publishedPostWhere] };
 
   const query: Prisma.PostFindManyArgs = {
     take: POST_PER_PAGE,
@@ -101,21 +105,15 @@ export const GET = async (req: NextRequest) => {
       },
     }));
 
-    return new NextResponse(
-      JSON.stringify({ posts: formattedPosts.map(toPostResponse), count }),
-      {
-        status: 200,
-        headers: {
-          "Content-Type": "application/json",
-        },
+    return new NextResponse(JSON.stringify({ posts: formattedPosts.map(toPostResponse), count }), {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json",
       },
-    );
+    });
   } catch (err) {
     console.log(err);
-    return new NextResponse(
-      JSON.stringify({ message: "Something went wrong!" }),
-      { status: 500 },
-    );
+    return new NextResponse(JSON.stringify({ message: "Something went wrong!" }), { status: 500 });
   }
 };
 
@@ -132,22 +130,20 @@ export const POST = async (req: NextRequest) => {
   }
 
   try {
-    const validation = await validateJsonBody(req, createPostSchema);
+    const validation = await parseApiRequest(req, createPostSchema);
     if (validation.success === false) return validation.response;
     const body = validation.data;
     const { tags: tagIds } = body;
-    const safeImg: string[] = Array.isArray(body.img)
-      ? body.img
-      : body.img
-        ? [body.img]
-        : [];
+    const safeImg: string[] = Array.isArray(body.img) ? body.img : body.img ? [body.img] : [];
 
     const result = await prisma.$transaction(async (tx) => {
       const post = await tx.post.create({
         data: {
+          status: "PUBLISHED",
           title: body.title,
-          slug: body.slug,
+          slug: resolvePostSlug(body.title, body.slug) || `post-${randomUUID()}`,
           desc: body.desc,
+          fontFamily: body.fontFamily ?? DEFAULT_POST_FONT,
           img: safeImg,
           user: {
             connect: { email: userEmail },
@@ -166,8 +162,8 @@ export const POST = async (req: NextRequest) => {
                 postId: post.id,
                 tagId: tagIds,
               },
-            }),
-          ),
+            })
+          )
         );
       }
 
@@ -176,18 +172,17 @@ export const POST = async (req: NextRequest) => {
         include: { user: true; tags: { include: { tag: true } } };
       }>;
 
-      const createdPostWithRelations: PostWithRelations | null =
-        await tx.post.findUnique({
-          where: { id: post.id },
-          include: {
-            user: true,
-            tags: {
-              include: {
-                tag: true,
-              },
+      const createdPostWithRelations: PostWithRelations | null = await tx.post.findUnique({
+        where: { id: post.id },
+        include: {
+          user: true,
+          tags: {
+            include: {
+              tag: true,
             },
           },
-        });
+        },
+      });
       if (!createdPostWithRelations) {
         throw new Error("Created post not found after transaction");
       }
@@ -199,18 +194,18 @@ export const POST = async (req: NextRequest) => {
       tags: result.tags.map((pt) => pt.tag),
     };
 
-    return new NextResponse(
-      JSON.stringify(toPostResponse(formattedResult)),
-      {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      },
-    );
+    return new NextResponse(JSON.stringify(toPostResponse(formattedResult)), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
   } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+      return NextResponse.json(
+        { message: "이미 사용 중인 게시글 주소입니다. 다른 주소를 입력해주세요." },
+        { status: 409 }
+      );
+    }
     console.log("Error creating post:", err);
-    return new NextResponse(
-      JSON.stringify({ message: "Something went wrong!" }),
-      { status: 500 },
-    );
+    return new NextResponse(JSON.stringify({ message: "Something went wrong!" }), { status: 500 });
   }
 };
