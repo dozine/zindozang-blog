@@ -57,7 +57,7 @@ test("새 글 요청은 썸네일과 태그 ID를 변환하고 직접 입력한 
     title: "제목",
     desc: "본문",
     fontFamily: "serif",
-    img: ["two.png"],
+    img: ["two.png", "one.png"],
     catSlug: null,
     tags: ["tag-one"],
     isPublished: true,
@@ -76,6 +76,7 @@ test("수정은 기존 주소를 사용하며 요청 본문에 새 주소를 넣
   });
   expect(mockUpdate.mock.calls[0][0].slug).toBe("original");
   expect(mockUpdate.mock.calls[0][0].body).not.toHaveProperty("slug");
+  expect(mockUpdate.mock.calls[0][0].body.img).toEqual(["two.png", "one.png"]);
   expect(mockCreate).not.toHaveBeenCalled();
 });
 
@@ -84,7 +85,11 @@ test("초안 발행은 ID와 저장 버전을 전달하고 신규 생성을 호�
   await result.current.publish(content);
   expect(mockPublish).toHaveBeenCalledWith({
     id: draft.id,
-    body: expect.objectContaining({ updatedAt: draft.updatedAt, slug: "custom" }),
+    body: expect.objectContaining({
+      updatedAt: draft.updatedAt,
+      slug: "custom",
+      img: ["two.png", "one.png"],
+    }),
   });
   expect(mockCreate).not.toHaveBeenCalled();
 });
@@ -132,3 +137,20 @@ test("저장 진행 중 발행을 차단하고 실패 후에는 재시도를 허
   await expect(result.current.publish(content)).resolves.toMatchObject({ status: "success" });
   expect(mockCreate).toHaveBeenCalledTimes(1);
 });
+
+test.each([
+  {
+    thumbnailImg: "two.png",
+    uploadedImages: ["one.png", "two.png", "one.png", ""],
+    expected: ["two.png", "one.png"],
+  },
+  { thumbnailImg: "", uploadedImages: ["one.png", "two.png"], expected: ["one.png", "two.png"] },
+  { thumbnailImg: "", uploadedImages: [], expected: [] },
+])(
+  "전체 사진을 보존하며 빈 URL과 중복을 제거한다: $expected",
+  async ({ thumbnailImg, uploadedImages, expected }) => {
+    const { result } = renderHook(() => usePostSubmission(options));
+    await result.current.publish({ ...content, thumbnailImg, uploadedImages });
+    expect(mockCreate.mock.calls[0][0].img).toEqual(expected);
+  }
+);

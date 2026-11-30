@@ -88,3 +88,22 @@ test("대상을 바꿨다가 돌아오면 이전 스냅샷 대신 최신 초안�
   act(() => result.current.markInitialized());
   expect(result.current.draft?.updatedAt).toBe("version-two");
 });
+
+test("수정 화면은 저장된 전체 사진을 복원하고 첫 사진을 썸네일로 사용한다", () => {
+  mockPostQuery.data = {
+    slug: "published",
+    title: "게시글",
+    desc: '![](one.png "설명")\n\n![](two.png)',
+    img: ["two.png", "one.png"],
+    tags: [],
+    catSlug: null,
+    isPublished: true,
+    fontFamily: "serif",
+  };
+  const { result } = renderHook(() =>
+    useEditorSource({ ...options, editing: true, slug: "published", draftId: "" })
+  );
+  expect(result.current.initialContent.uploadedImages).toEqual(["two.png", "one.png"]);
+  expect(result.current.initialContent.thumbnailImg).toBe("two.png");
+  expect(result.current.initialContent.value).toContain('![](one.png "설명")');
+});

@@ -771,3 +771,25 @@ test("초안 저장 실패 후 취소하면 설정을 복원하고 다음 열기
   expect((screen.getByLabelText("게시글 주소") as HTMLInputElement).value).toBe("");
   expect(screen.queryByText("초안 실패")).toBeNull();
 });
+
+test("여러 사진을 게시한 뒤 수정 화면에서도 목록·캡션·썸네일 후보를 유지한다", async () => {
+  mockCreate.mockResolvedValue({ slug: "photos" });
+  const { unmount } = render(<WritePage />);
+  fireEvent.change(screen.getByPlaceholderText("Title"), { target: { value: "사진 글" } });
+  fireEvent.click(screen.getByRole("button", { name: "여러 장 완료" }));
+  fireEvent.change(screen.getByLabelText("사진 1 캡션"), { target: { value: "첫 사진 설명" } });
+  fireEvent.click(screen.getByRole("button", { name: "저장 및 게시" }));
+  fireEvent.change(screen.getByLabelText("설정 썸네일"), { target: { value: "/second.png" } });
+  fireEvent.click(screen.getByRole("button", { name: "저장 확인" }));
+  await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/posts/photos"));
+  const saved = mockCreate.mock.calls[0][0];
+  expect(saved.img).toEqual(["/second.png", "/first.png"]);
+  unmount();
+  mockEditing = true;
+  mockPost = { ...saved, slug: "hello", tags: [] };
+  render(<WritePage />);
+  expect(screen.getByRole("region", { name: "업로드한 사진 2장" })).toBeTruthy();
+  expect((screen.getByLabelText("사진 2 캡션") as HTMLInputElement).value).toBe("첫 사진 설명");
+  fireEvent.click(screen.getByRole("button", { name: "수정 반영" }));
+  expect((screen.getByLabelText("설정 썸네일") as HTMLInputElement).value).toBe("/second.png");
+});

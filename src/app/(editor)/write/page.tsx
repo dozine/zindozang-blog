@@ -234,7 +234,7 @@ const WritePage = () => {
     }
   };
 
-  const handlePublishClick = () => {
+  const handleOpenSettings = () => {
     settingsBeforeOpen.current = {
       slugInput,
       catSlug,
@@ -262,7 +262,7 @@ const WritePage = () => {
     closeModal();
   };
 
-  const handleFinalPublish = async () => {
+  const handleSubmitPost = async () => {
     try {
       const result = await publish(editorContent);
       if (result.status === "blocked") return;
@@ -287,7 +287,7 @@ const WritePage = () => {
       isEditing={isEditing}
       disabled={status !== "authenticated" || isLoading || !!dataError || isSubmitting || uploading}
       onOpenDrafts={() => setShowDraftPicker(true)}
-      onOpenSettings={handlePublishClick}
+      onOpenSettings={handleOpenSettings}
     />
   );
 
@@ -423,7 +423,7 @@ const WritePage = () => {
             isEditing={isEditing}
             isSavingDraft={draftBusy}
             feedback={draftMessage}
-            onPublish={handleFinalPublish}
+            onPublish={handleSubmitPost}
             isSubmitting={isSubmitting || uploading}
             uploadedImages={uploadedImages}
             thumbnailImg={thumbnailImg}

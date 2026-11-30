@@ -29,7 +29,8 @@ function toPostFields(content: DraftContent): UpdatePostRequest {
     title: content.title,
     desc: content.value,
     fontFamily: content.fontFamily,
-    img: content.thumbnailImg ? [content.thumbnailImg] : [],
+    // 첫 사진을 썸네일로 사용하는 계약을 유지하며 전체 관리 목록을 보존한다.
+    img: [...new Set([content.thumbnailImg, ...content.uploadedImages].filter(Boolean))],
     catSlug: content.catSlug || null,
     tags: content.tags.map((tag) => tag.id),
     isPublished: content.isPublished,
