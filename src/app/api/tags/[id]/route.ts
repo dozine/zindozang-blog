@@ -45,14 +45,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<TagByI
 
 // DELETE: 태그 삭제
 export async function DELETE(res: NextRequest, { params }: { params: Promise<TagByIdRequest> }) {
-  const denied = await requireAdmin();
-  if (denied) return denied;
-
-  const { id } = await params;
-  if (!tagByIdSchema.safeParse({ id }).success) {
-    return errorResponse("INVALID_REQUEST", { message: "유효하지 않은 태그 ID입니다." });
-  }
   try {
+    const denied = await requireAdmin();
+    if (denied) return denied;
+
+    const { id } = await params;
+    if (!tagByIdSchema.safeParse({ id }).success) {
+      return errorResponse("INVALID_REQUEST", { message: "유효하지 않은 태그 ID입니다." });
+    }
     await prisma.$transaction(async (tx) => {
       await tx.postTag.deleteMany({
         where: { tagId: id },

@@ -11,12 +11,12 @@ import { NextRequest, NextResponse } from "next/server";
 
 //GET SINGLE POST
 export const GET = async (req: NextRequest, { params }: { params: Promise<PostSlugRequest> }) => {
-  const { slug } = await params;
-  const session = await getAuthSession();
-  if (!postSlugSchema.safeParse({ slug }).success) {
-    return errorResponse("INVALID_REQUEST");
-  }
   try {
+    const { slug } = await params;
+    const session = await getAuthSession();
+    if (!postSlugSchema.safeParse({ slug }).success) {
+      return errorResponse("INVALID_REQUEST");
+    }
     const postExists = await prisma.post.findUnique({
       where: { slug },
       include: { user: true },
@@ -56,15 +56,15 @@ export const DELETE = async (
   req: NextRequest,
   { params }: { params: Promise<PostSlugRequest> }
 ) => {
-  const session = await getAuthSession();
-  if (!session?.user?.email) {
-    return errorResponse("UNAUTHORIZED");
-  }
-  const { slug } = await params;
-  if (!postSlugSchema.safeParse({ slug }).success) {
-    return errorResponse("INVALID_REQUEST");
-  }
   try {
+    const session = await getAuthSession();
+    if (!session?.user?.email) {
+      return errorResponse("UNAUTHORIZED");
+    }
+    const { slug } = await params;
+    if (!postSlugSchema.safeParse({ slug }).success) {
+      return errorResponse("INVALID_REQUEST");
+    }
     const post: Post | null = await prisma.post.findUnique({
       where: { slug },
     });

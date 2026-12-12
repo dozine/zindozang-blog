@@ -11,9 +11,9 @@ import { getAuthSession } from "@/lib/services/authService";
 import { draftVersionWhere, draftInclude, privateDraftHeaders } from "@/lib/services/draftServer";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<DraftIdRequest> }) {
-  const email = (await getAuthSession())?.user?.email;
-  if (!email) return errorResponse("UNAUTHORIZED");
   try {
+    const email = (await getAuthSession())?.user?.email;
+    if (!email) return errorResponse("UNAUTHORIZED");
     const post = await prisma.post.findFirst({
       where: { id: (await params).id, userEmail: email, status: "DRAFT" },
       include: draftInclude,
@@ -26,12 +26,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<Draft
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<DraftIdRequest> }) {
-  const email = (await getAuthSession())?.user?.email;
-  if (!email) return errorResponse("UNAUTHORIZED");
-  const parsed = await parseApiRequest(req, deleteDraftSchema);
-  if (!parsed.success) return parsed.response;
-  const { id } = await params;
   try {
+    const email = (await getAuthSession())?.user?.email;
+    if (!email) return errorResponse("UNAUTHORIZED");
+    const parsed = await parseApiRequest(req, deleteDraftSchema);
+    if (!parsed.success) return parsed.response;
+    const { id } = await params;
     await prisma.$transaction(async (tx) => {
       const draft = await tx.post.findFirst({ where: { id, userEmail: email, status: "DRAFT" } });
       if (!draft) throw new ServerError("DRAFT_NOT_FOUND");

@@ -13,13 +13,13 @@ import { draftVersionWhere, replaceDraftTags } from "@/lib/services/draftServer"
 import { toPostResponse } from "@/lib/serializers/responses";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<DraftIdRequest> }) {
-  const email = (await getAuthSession())?.user?.email;
-  if (!email) return errorResponse("UNAUTHORIZED");
-  const parsed = await parseApiRequest(req, publishDraftSchema);
-  if (!parsed.success) return parsed.response;
-  const { id } = await params;
-  const body = parsed.data;
   try {
+    const email = (await getAuthSession())?.user?.email;
+    if (!email) return errorResponse("UNAUTHORIZED");
+    const parsed = await parseApiRequest(req, publishDraftSchema);
+    if (!parsed.success) return parsed.response;
+    const { id } = await params;
+    const body = parsed.data;
     const post = await prisma.$transaction(async (tx) => {
       const previous =
         body.slug === undefined

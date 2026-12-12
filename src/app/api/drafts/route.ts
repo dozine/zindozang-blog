@@ -16,9 +16,9 @@ import {
 } from "@/lib/services/draftServer";
 
 export async function GET() {
-  const email = (await getAuthSession())?.user?.email;
-  if (!email) return errorResponse("UNAUTHORIZED");
   try {
+    const email = (await getAuthSession())?.user?.email;
+    if (!email) return errorResponse("UNAUTHORIZED");
     const posts = await prisma.post.findMany({
       where: { userEmail: email, status: "DRAFT" },
       orderBy: { updatedAt: "desc" },
@@ -30,21 +30,21 @@ export async function GET() {
   }
 }
 export async function POST(req: NextRequest) {
-  const email = (await getAuthSession())?.user?.email;
-  if (!email) return errorResponse("UNAUTHORIZED");
-  const parsed = await parseApiRequest(req, saveDraftSchema);
-  if (!parsed.success) return parsed.response;
-  const { id, updatedAt, content } = parsed.data;
-  const data = {
-    title: content.title,
-    draftSlug: content.slugInput || null,
-    desc: content.value,
-    fontFamily: content.fontFamily,
-    img: [...new Set([content.thumbnailImg, ...content.uploadedImages].filter(Boolean))],
-    catSlug: content.catSlug || null,
-    isPublished: content.isPublished,
-  };
   try {
+    const email = (await getAuthSession())?.user?.email;
+    if (!email) return errorResponse("UNAUTHORIZED");
+    const parsed = await parseApiRequest(req, saveDraftSchema);
+    if (!parsed.success) return parsed.response;
+    const { id, updatedAt, content } = parsed.data;
+    const data = {
+      title: content.title,
+      draftSlug: content.slugInput || null,
+      desc: content.value,
+      fontFamily: content.fontFamily,
+      img: [...new Set([content.thumbnailImg, ...content.uploadedImages].filter(Boolean))],
+      catSlug: content.catSlug || null,
+      isPublished: content.isPublished,
+    };
     const post = await prisma.$transaction(async (tx) => {
       let postId = id;
       if (postId) {

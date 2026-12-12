@@ -34,64 +34,66 @@ type FormattedPost = Omit<PostWithRelations, "tags" | "user"> & {
 };
 
 export const GET = async (req: NextRequest) => {
-  const session = await getAuthSession();
-  const { searchParams } = new URL(req.url);
-  const cat: string | null = searchParams.get("cat");
-  const tagsParam: string | null = searchParams.get("tags");
-  const pageParam: string | null = searchParams.get("page");
-
-  const page: number = pageParam ? parseInt(pageParam, 10) : 1;
-  const skip: number = Math.max(0, POST_PER_PAGE * (page - 1));
-
-  const selectedTags: string[] = tagsParam ? tagsParam.split(".").filter((tag) => tag !== "") : [];
-  let where: Prisma.PostWhereInput = {
-    isPublished: true,
-    ...(cat && { catSlug: cat }),
-    ...(selectedTags.length > 0 && {
-      tags: {
-        some: {
-          tag: {
-            name: { in: selectedTags },
-          },
-        },
-      },
-    }),
-  };
-
-  const userEmail = session?.user?.email;
-  if (userEmail) {
-    if (process.env.MYEMAIL && userEmail === process.env.MYEMAIL) {
-      delete where.isPublished; // 관리자는 모든 글을 볼 수 있도록
-    } else {
-      where = {
-        AND: [
-          { ...where, isPublished: undefined },
-          {
-            OR: [{ isPublished: true }, { userEmail }],
-          },
-        ],
-      };
-    }
-  }
-
-  where = { AND: [where, publishedPostWhere] };
-
-  const query: Prisma.PostFindManyArgs = {
-    take: POST_PER_PAGE,
-    skip: skip,
-    where,
-    orderBy: { createdAt: "desc" },
-    include: {
-      user: true,
-      tags: {
-        include: {
-          tag: true,
-        },
-      },
-    },
-  };
-
   try {
+    const session = await getAuthSession();
+    const { searchParams } = new URL(req.url);
+    const cat: string | null = searchParams.get("cat");
+    const tagsParam: string | null = searchParams.get("tags");
+    const pageParam: string | null = searchParams.get("page");
+
+    const page: number = pageParam ? parseInt(pageParam, 10) : 1;
+    const skip: number = Math.max(0, POST_PER_PAGE * (page - 1));
+
+    const selectedTags: string[] = tagsParam
+      ? tagsParam.split(".").filter((tag) => tag !== "")
+      : [];
+    let where: Prisma.PostWhereInput = {
+      isPublished: true,
+      ...(cat && { catSlug: cat }),
+      ...(selectedTags.length > 0 && {
+        tags: {
+          some: {
+            tag: {
+              name: { in: selectedTags },
+            },
+          },
+        },
+      }),
+    };
+
+    const userEmail = session?.user?.email;
+    if (userEmail) {
+      if (process.env.MYEMAIL && userEmail === process.env.MYEMAIL) {
+        delete where.isPublished; // 관리자는 모든 글을 볼 수 있도록
+      } else {
+        where = {
+          AND: [
+            { ...where, isPublished: undefined },
+            {
+              OR: [{ isPublished: true }, { userEmail }],
+            },
+          ],
+        };
+      }
+    }
+
+    where = { AND: [where, publishedPostWhere] };
+
+    const query: Prisma.PostFindManyArgs = {
+      take: POST_PER_PAGE,
+      skip: skip,
+      where,
+      orderBy: { createdAt: "desc" },
+      include: {
+        user: true,
+        tags: {
+          include: {
+            tag: true,
+          },
+        },
+      },
+    };
+
     const posts = (await prisma.post.findMany(query)) as PostWithRelations[];
     const count = await prisma.post.count({ where: query.where });
 
@@ -120,14 +122,14 @@ export const GET = async (req: NextRequest) => {
 
 //CREATE A POST
 export const POST = async (req: NextRequest) => {
-  const session = await getAuthSession();
-
-  const userEmail = session?.user?.email;
-  if (!userEmail) {
-    return errorResponse("UNAUTHORIZED");
-  }
-
   try {
+    const session = await getAuthSession();
+
+    const userEmail = session?.user?.email;
+    if (!userEmail) {
+      return errorResponse("UNAUTHORIZED");
+    }
+
     const validation = await parseApiRequest(req, createPostSchema);
     if (validation.success === false) return validation.response;
     const body = validation.data;

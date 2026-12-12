@@ -601,3 +601,54 @@ test("서버 오류는 내부 예외를 응답에 포함하지 않는다", async
     log.mockRestore();
   }
 });
+
+test.each([
+  ["게시글 목록", () => listPosts(request())],
+  ["게시글 상세", () => readPost(request(), slugParams)],
+  ["게시글 작성", () => createPost(request("POST", {}))],
+  ["게시글 수정", () => updatePost(request("PUT", {}), slugParams)],
+  ["게시글 삭제", () => deletePost(request("DELETE"), slugParams)],
+] as const)("%s: 인증 조회 예외도 공통 JSON 오류로 응답한다", async (_name, handler) => {
+  const error = new Error("private auth failure");
+  jest.mocked(getAuthSession).mockRejectedValueOnce(error);
+  const log = jest.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const response = await handler();
+    expect(response.status).toBe(500);
+    expect(response.headers.get("content-type")).toContain("application/json");
+    expect(await response.json()).toEqual({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "요청을 처리하지 못했습니다. 잠시 후 다시 시도해주세요.",
+    });
+    expect(log).toHaveBeenCalled();
+    expect(db.post.findMany).not.toHaveBeenCalled();
+    expect(db.post.findUnique).not.toHaveBeenCalled();
+    expect(db.$transaction).not.toHaveBeenCalled();
+  } finally {
+    log.mockRestore();
+  }
+});
+
+test.each([
+  ["카테고리 생성", () => createCategory(request("POST", {}))],
+  ["카테고리 삭제", () => deleteCategory(request("DELETE"))],
+  ["태그 생성", () => createTag(request("POST", {}))],
+  ["태그 삭제", () => deleteTag(request("DELETE"), tagParams)],
+] as const)("%s: 관리자 인증 조회 예외를 처리한다", async (_name, handler) => {
+  jest.mocked(requireAdmin).mockRejectedValueOnce(new Error("private auth failure"));
+  const log = jest.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const response = await handler();
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "요청을 처리하지 못했습니다. 잠시 후 다시 시도해주세요.",
+    });
+    expect(log).toHaveBeenCalled();
+    expect(db.category.findUnique).not.toHaveBeenCalled();
+    expect(db.tag.findUnique).not.toHaveBeenCalled();
+    expect(db.$transaction).not.toHaveBeenCalled();
+  } finally {
+    log.mockRestore();
+  }
+});
