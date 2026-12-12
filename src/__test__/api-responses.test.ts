@@ -416,7 +416,7 @@ test("카테고리 없이 글을 생성하고 응답에도 null을 반환한다"
   );
   expect(response.status).toBe(200);
   expect((await response.json()).catSlug).toBeNull();
-  expect(db.post.create.mock.calls[0][0].data.cat).toBeUndefined();
+  expect(db.post.create.mock.calls[0][0].data.catSlug).toBeUndefined();
 });
 
 test("글 수정 시 null은 카테고리를 해제하고 생략은 기존 분류를 유지한다", async () => {
@@ -427,13 +427,14 @@ test("글 수정 시 null은 카테고리를 해제하고 생략은 기존 분�
     slugParams
   );
   expect(response.status).toBe(200);
-  expect(db.post.update.mock.calls[0][0].data.cat).toEqual({ disconnect: true });
+  expect(db.post.update.mock.calls[0][0].data.catSlug).toBeNull();
 
   await updatePost(request("PUT", { title: post.title, desc: post.desc }), slugParams);
-  expect(db.post.update.mock.calls[1][0].data.cat).toBeUndefined();
+  expect(db.post.update.mock.calls[1][0].data.catSlug).toBeUndefined();
 });
 
 test("글 수정 시 선택한 카테고리를 연결한다", async () => {
+  db.category.findUnique.mockResolvedValue({ ...category, slug: "life" });
   db.post.findUnique.mockResolvedValue(fullPost);
   db.post.update.mockResolvedValue(post);
   const response = await updatePost(
@@ -441,7 +442,7 @@ test("글 수정 시 선택한 카테고리를 연결한다", async () => {
     slugParams
   );
   expect(response.status).toBe(200);
-  expect(db.post.update.mock.calls[0][0].data.cat).toEqual({ connect: { slug: "life" } });
+  expect(db.post.update.mock.calls[0][0].data.catSlug).toBe("life");
 });
 
 test("기존 미분류 slug도 일반 카테고리로 생성할 수 있다", async () => {
@@ -765,4 +766,53 @@ test.each([
   const response = await listPosts(new NextRequest(`http://localhost/api/posts${query}`));
   expect(response.status).toBe(200);
   expect(db.post.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip, take: 10 }));
+});
+
+test("글 수정 시 없는 카테고리는 게시글 없음과 구분한다", async () => {
+  db.post.findUnique.mockResolvedValue(fullPost);
+  db.category.findUnique.mockResolvedValue(null);
+  const response = await updatePost(
+    request("PUT", { title: post.title, desc: post.desc, catSlug: "missing" }),
+    slugParams
+  );
+  expect(response.status).toBe(404);
+  expect(await response.json()).toEqual({
+    code: "CATEGORY_NOT_FOUND",
+    message: "카테고리를 찾을 수 없습니다.",
+  });
+  expect(db.post.update).not.toHaveBeenCalled();
+  expect(db.postTag.deleteMany).not.toHaveBeenCalled();
+});
+
+test("카테고리가 있어도 수정 도중 게시글이 사라지면 게시글 없음으로 응답한다", async () => {
+  db.post.findUnique.mockResolvedValue(fullPost);
+  db.category.findUnique.mockResolvedValue({ ...category, slug: "life" });
+  db.post.update.mockRejectedValueOnce(
+    new Prisma.PrismaClientKnownRequestError("private detail", {
+      code: "P2025",
+      clientVersion: "test",
+    })
+  );
+  const response = await updatePost(
+    request("PUT", { title: post.title, desc: post.desc, catSlug: "life" }),
+    slugParams
+  );
+  expect(response.status).toBe(404);
+  expect(await response.json()).toEqual({
+    code: "POST_NOT_FOUND",
+    message: "게시글을 찾을 수 없습니다.",
+  });
+});
+
+test("분류를 유지하거나 해제할 때는 카테고리 조회가 필요 없다", async () => {
+  db.post.findUnique.mockResolvedValue(fullPost);
+  db.post.update.mockResolvedValue(post);
+  for (const catSlug of [undefined, post.catSlug, null]) {
+    const response = await updatePost(
+      request("PUT", { title: post.title, desc: post.desc, catSlug }),
+      slugParams
+    );
+    expect(response.status).toBe(200);
+  }
+  expect(db.category.findUnique).not.toHaveBeenCalled();
 });

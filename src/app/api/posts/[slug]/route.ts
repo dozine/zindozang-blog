@@ -1,4 +1,4 @@
-import { serverErrorResponse } from "@/lib/api/serverError";
+import { ServerError, serverErrorResponse } from "@/lib/api/serverError";
 import { errorResponse } from "@/lib/api/errors";
 import { getAuthSession } from "@/lib/services/authService";
 import prisma from "@/lib/db/prisma";
@@ -141,11 +141,17 @@ export const PUT = async (req: NextRequest, { params }: { params: Promise<PostSl
     }
 
     const result = await prisma.$transaction(async (tx) => {
+      if (catSlug && catSlug !== post.catSlug) {
+        const category = await tx.category.findUnique({ where: { slug: catSlug } });
+        if (!category) throw new ServerError("CATEGORY_NOT_FOUND");
+      }
+
       await tx.postTag.deleteMany({
         where: { postId: post.id },
       });
 
-      const updateData: Prisma.PostUpdateInput = {
+      // 카테고리는 위에서 확인했으므로 관계 connect 없이 외래 키를 갱신한다.
+      const updateData: Prisma.PostUncheckedUpdateInput = {
         title: title.trim(),
         desc: desc.trim(),
         ...(body.fontFamily !== undefined ? { fontFamily: body.fontFamily } : {}),
@@ -154,7 +160,7 @@ export const PUT = async (req: NextRequest, { params }: { params: Promise<PostSl
       };
 
       if (catSlug !== undefined && catSlug !== post.catSlug) {
-        updateData.cat = catSlug ? { connect: { slug: catSlug } } : { disconnect: true };
+        updateData.catSlug = catSlug;
       }
 
       const updatedPost = await tx.post.update({
@@ -209,7 +215,7 @@ export const PUT = async (req: NextRequest, { params }: { params: Promise<PostSl
       });
 
       if (!postWithTags) {
-        throw new Error("Updated post not found after re-fetching");
+        throw new ServerError("POST_NOT_FOUND");
       }
 
       // 응답 형식 변환
@@ -226,18 +232,12 @@ export const PUT = async (req: NextRequest, { params }: { params: Promise<PostSl
       headers: { "Content-Type": "application/json" },
     });
   } catch (error) {
-    console.error("Error updating post:", error);
-
-    // Prisma 에러 처리
-    if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (error.code === "P2002") {
-        return errorResponse("POST_ALREADY_EXISTS");
-      }
-      if (error.code === "P2025") {
-        return errorResponse("POST_NOT_FOUND");
-      }
-    }
-
-    return errorResponse("INTERNAL_SERVER_ERROR");
+    return serverErrorResponse(error, {
+      context: "Error updating post:",
+      prismaErrors: {
+        P2002: "POST_ALREADY_EXISTS",
+        P2025: "POST_NOT_FOUND",
+      },
+    });
   }
 };
