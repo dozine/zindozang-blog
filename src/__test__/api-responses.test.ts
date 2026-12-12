@@ -187,7 +187,11 @@ test("tag list, duplicate response and detail expose only declared fields", asyn
     .mockResolvedValueOnce({ ...tag, posts: [{ ...relation, post }] });
   const duplicate = await createTag(request("POST", { name: "React" }));
   expect(duplicate.status).toBe(409);
-  expect(await duplicate.json()).toEqual(publicTag);
+  expect(await duplicate.json()).toEqual({
+    code: "TAG_ALREADY_EXISTS",
+    message: "이미 존재하는 태그 이름입니다.",
+    data: { existingTag: publicTag },
+  });
   const detail = await readTag(request(), tagParams);
   expect(await detail.json()).toEqual({
     ...publicTag,
@@ -281,7 +285,7 @@ test("private post detail is denied without returning its contents", async () =>
   db.post.findUnique.mockResolvedValue({ ...fullPost, isPublished: false });
   const response = await readPost(request(), slugParams);
   expect(response.status).toBe(403);
-  expect(await response.json()).toEqual({ message: "Unauthorized" });
+  expect(await response.json()).toEqual({ code: "FORBIDDEN", message: "접근 권한이 없습니다." });
   expect(db.post.update).not.toHaveBeenCalled();
 });
 
@@ -412,7 +416,7 @@ test("카테고리 없이 글을 생성하고 응답에도 null을 반환한다"
   );
   expect(response.status).toBe(200);
   expect((await response.json()).catSlug).toBeNull();
-  expect(db.post.create.mock.calls[0][0].data.cat).toBeUndefined();
+  expect(db.post.create.mock.calls[0][0].data.catSlug).toBeUndefined();
 });
 
 test("글 수정 시 null은 카테고리를 해제하고 생략은 기존 분류를 유지한다", async () => {
@@ -423,13 +427,14 @@ test("글 수정 시 null은 카테고리를 해제하고 생략은 기존 분�
     slugParams
   );
   expect(response.status).toBe(200);
-  expect(db.post.update.mock.calls[0][0].data.cat).toEqual({ disconnect: true });
+  expect(db.post.update.mock.calls[0][0].data.catSlug).toBeNull();
 
   await updatePost(request("PUT", { title: post.title, desc: post.desc }), slugParams);
-  expect(db.post.update.mock.calls[1][0].data.cat).toBeUndefined();
+  expect(db.post.update.mock.calls[1][0].data.catSlug).toBeUndefined();
 });
 
 test("글 수정 시 선택한 카테고리를 연결한다", async () => {
+  db.category.findUnique.mockResolvedValue({ ...category, slug: "life" });
   db.post.findUnique.mockResolvedValue(fullPost);
   db.post.update.mockResolvedValue(post);
   const response = await updatePost(
@@ -437,7 +442,7 @@ test("글 수정 시 선택한 카테고리를 연결한다", async () => {
     slugParams
   );
   expect(response.status).toBe(200);
-  expect(db.post.update.mock.calls[0][0].data.cat).toEqual({ connect: { slug: "life" } });
+  expect(db.post.update.mock.calls[0][0].data.catSlug).toBe("life");
 });
 
 test("기존 미분류 slug도 일반 카테고리로 생성할 수 있다", async () => {
@@ -567,4 +572,247 @@ test.each(["!!!", "undefined"])("unusable custom slugs are rejected: %s", async 
     400
   );
   expect(db.post.create).not.toHaveBeenCalled();
+});
+
+test("카테고리 중복은 공통 409 에러로 응답한다", async () => {
+  db.category.findUnique.mockResolvedValue(category);
+  const response = await createCategory(request("POST", { title: "Notes", slug: "notes" }));
+  expect(response.status).toBe(409);
+  expect(await response.json()).toEqual({
+    code: "CATEGORY_ALREADY_EXISTS",
+    message: "이미 사용 중인 slug입니다.",
+  });
+  expect(db.category.create).not.toHaveBeenCalled();
+});
+
+test("서버 오류는 내부 예외를 응답에 포함하지 않는다", async () => {
+  const error = new Error("private database connection detail");
+  const log = jest.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    db.category.findMany.mockRejectedValueOnce(error);
+    const response = await listCategories();
+    expect(response.status).toBe(500);
+    expect(response.headers.get("content-type")).toContain("application/json");
+    expect(await response.json()).toEqual({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "요청을 처리하지 못했습니다. 잠시 후 다시 시도해주세요.",
+    });
+    expect(log).toHaveBeenCalledWith("카테고리 조회 오류:", error);
+  } finally {
+    log.mockRestore();
+  }
+});
+
+test.each([
+  ["게시글 목록", () => listPosts(request())],
+  ["게시글 상세", () => readPost(request(), slugParams)],
+  ["게시글 작성", () => createPost(request("POST", {}))],
+  ["게시글 수정", () => updatePost(request("PUT", {}), slugParams)],
+  ["게시글 삭제", () => deletePost(request("DELETE"), slugParams)],
+] as const)("%s: 인증 조회 예외도 공통 JSON 오류로 응답한다", async (_name, handler) => {
+  const error = new Error("private auth failure");
+  jest.mocked(getAuthSession).mockRejectedValueOnce(error);
+  const log = jest.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const response = await handler();
+    expect(response.status).toBe(500);
+    expect(response.headers.get("content-type")).toContain("application/json");
+    expect(await response.json()).toEqual({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "요청을 처리하지 못했습니다. 잠시 후 다시 시도해주세요.",
+    });
+    expect(log).toHaveBeenCalled();
+    expect(db.post.findMany).not.toHaveBeenCalled();
+    expect(db.post.findUnique).not.toHaveBeenCalled();
+    expect(db.$transaction).not.toHaveBeenCalled();
+  } finally {
+    log.mockRestore();
+  }
+});
+
+test.each([
+  ["카테고리 생성", () => createCategory(request("POST", {}))],
+  ["카테고리 삭제", () => deleteCategory(request("DELETE"))],
+  ["태그 생성", () => createTag(request("POST", {}))],
+  ["태그 삭제", () => deleteTag(request("DELETE"), tagParams)],
+] as const)("%s: 관리자 인증 조회 예외를 처리한다", async (_name, handler) => {
+  jest.mocked(requireAdmin).mockRejectedValueOnce(new Error("private auth failure"));
+  const log = jest.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const response = await handler();
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "요청을 처리하지 못했습니다. 잠시 후 다시 시도해주세요.",
+    });
+    expect(log).toHaveBeenCalled();
+    expect(db.category.findUnique).not.toHaveBeenCalled();
+    expect(db.tag.findUnique).not.toHaveBeenCalled();
+    expect(db.$transaction).not.toHaveBeenCalled();
+  } finally {
+    log.mockRestore();
+  }
+});
+
+describe("DB 작업 도중 발생한 중복·대상 없음 응답", () => {
+  const cases = [
+    {
+      name: "카테고리 생성 경쟁",
+      dbCode: "P2002",
+      code: "CATEGORY_ALREADY_EXISTS",
+      message: "이미 사용 중인 slug입니다.",
+      status: 409,
+      run: (error: Error) => {
+        db.category.findUnique.mockResolvedValue(null);
+        db.category.create.mockRejectedValueOnce(error);
+        return createCategory(request("POST", { title: "Notes", slug: "notes" }));
+      },
+    },
+    {
+      name: "카테고리 삭제 경쟁",
+      dbCode: "P2025",
+      code: "CATEGORY_NOT_FOUND",
+      message: "카테고리를 찾을 수 없습니다.",
+      status: 404,
+      run: (error: Error) => {
+        db.category.findUnique.mockResolvedValue(category);
+        db.category.delete.mockRejectedValueOnce(error);
+        return deleteCategory(
+          new NextRequest("http://localhost/api/categories?id=category-1", { method: "DELETE" })
+        );
+      },
+    },
+    {
+      name: "게시글 조회수 갱신 중 삭제",
+      dbCode: "P2025",
+      code: "POST_NOT_FOUND",
+      message: "게시글을 찾을 수 없습니다.",
+      status: 404,
+      run: (error: Error) => {
+        db.post.findUnique.mockResolvedValue(fullPost);
+        db.post.update.mockRejectedValueOnce(error);
+        return readPost(request(), slugParams);
+      },
+    },
+    {
+      name: "게시글 삭제 경쟁",
+      dbCode: "P2025",
+      code: "POST_NOT_FOUND",
+      message: "게시글을 찾을 수 없습니다.",
+      status: 404,
+      run: (error: Error) => {
+        db.post.findUnique.mockResolvedValue(fullPost);
+        db.post.delete.mockRejectedValueOnce(error);
+        return deletePost(request("DELETE"), slugParams);
+      },
+    },
+  ];
+
+  test.each(cases)(
+    "$name: 예상 가능한 DB 오류를 매핑한다",
+    async ({ dbCode, code, message, status, run }) => {
+      const error = new Prisma.PrismaClientKnownRequestError("private DB detail", {
+        code: dbCode,
+        clientVersion: "test",
+      });
+      const response = await run(error);
+      expect(response.status).toBe(status);
+      expect(response.headers.get("content-type")).toContain("application/json");
+      expect(await response.json()).toEqual({ code, message });
+    }
+  );
+
+  test.each(cases)("$name: 알 수 없는 DB 오류는 500으로 기록한다", async ({ run }) => {
+    const error = new Prisma.PrismaClientKnownRequestError("private DB detail", {
+      code: "P2010",
+      clientVersion: "test",
+    });
+    const log = jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const response = await run(error);
+      expect(response.status).toBe(500);
+      expect(await response.json()).toEqual({
+        code: "INTERNAL_SERVER_ERROR",
+        message: "요청을 처리하지 못했습니다. 잠시 후 다시 시도해주세요.",
+      });
+      expect(log).toHaveBeenCalledWith(expect.any(String), error);
+    } finally {
+      log.mockRestore();
+    }
+  });
+});
+
+test.each(["", "abc", "2abc", "0", "-1", "1.5", "1e2", " 2", "9007199254740992", "214748366"])(
+  "잘못된 page=%s는 DB 조회 전에 거부한다",
+  async (page) => {
+    const response = await listPosts(
+      new NextRequest(`http://localhost/api/posts?page=${encodeURIComponent(page)}`)
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: "INVALID_REQUEST" });
+    expect(db.post.findMany).not.toHaveBeenCalled();
+    expect(db.post.count).not.toHaveBeenCalled();
+  }
+);
+
+test.each([
+  ["", 0],
+  ["?page=1", 0],
+  ["?page=2", 10],
+  ["?page=214748365", 2147483640],
+] as const)("유효한 페이지는 올바른 skip으로 조회한다: %s", async (query, skip) => {
+  db.post.findMany.mockResolvedValue([]);
+  db.post.count.mockResolvedValue(0);
+  const response = await listPosts(new NextRequest(`http://localhost/api/posts${query}`));
+  expect(response.status).toBe(200);
+  expect(db.post.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip, take: 10 }));
+});
+
+test("글 수정 시 없는 카테고리는 게시글 없음과 구분한다", async () => {
+  db.post.findUnique.mockResolvedValue(fullPost);
+  db.category.findUnique.mockResolvedValue(null);
+  const response = await updatePost(
+    request("PUT", { title: post.title, desc: post.desc, catSlug: "missing" }),
+    slugParams
+  );
+  expect(response.status).toBe(404);
+  expect(await response.json()).toEqual({
+    code: "CATEGORY_NOT_FOUND",
+    message: "카테고리를 찾을 수 없습니다.",
+  });
+  expect(db.post.update).not.toHaveBeenCalled();
+  expect(db.postTag.deleteMany).not.toHaveBeenCalled();
+});
+
+test("카테고리가 있어도 수정 도중 게시글이 사라지면 게시글 없음으로 응답한다", async () => {
+  db.post.findUnique.mockResolvedValue(fullPost);
+  db.category.findUnique.mockResolvedValue({ ...category, slug: "life" });
+  db.post.update.mockRejectedValueOnce(
+    new Prisma.PrismaClientKnownRequestError("private detail", {
+      code: "P2025",
+      clientVersion: "test",
+    })
+  );
+  const response = await updatePost(
+    request("PUT", { title: post.title, desc: post.desc, catSlug: "life" }),
+    slugParams
+  );
+  expect(response.status).toBe(404);
+  expect(await response.json()).toEqual({
+    code: "POST_NOT_FOUND",
+    message: "게시글을 찾을 수 없습니다.",
+  });
+});
+
+test("분류를 유지하거나 해제할 때는 카테고리 조회가 필요 없다", async () => {
+  db.post.findUnique.mockResolvedValue(fullPost);
+  db.post.update.mockResolvedValue(post);
+  for (const catSlug of [undefined, post.catSlug, null]) {
+    const response = await updatePost(
+      request("PUT", { title: post.title, desc: post.desc, catSlug }),
+      slugParams
+    );
+    expect(response.status).toBe(200);
+  }
+  expect(db.category.findUnique).not.toHaveBeenCalled();
 });

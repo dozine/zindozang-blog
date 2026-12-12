@@ -45,7 +45,16 @@ test("태그 목록의 잘못된 개수는 거부하고 중복 태그 응답은 
     jsonResponse([{ id: "1", name: "React", _count: { posts: "1" } }])
   );
   await expect(fetchAvailableTags()).rejects.toThrow("서버 응답 형식이 올바르지 않습니다.");
-  mockFetch.mockResolvedValueOnce(jsonResponse({ id: "1", name: "React" }, 409));
+  mockFetch.mockResolvedValueOnce(
+    jsonResponse(
+      {
+        code: "TAG_ALREADY_EXISTS",
+        message: "이미 존재하는 태그 이름입니다.",
+        data: { existingTag: { id: "1", name: "React" } },
+      },
+      409
+    )
+  );
   await expect(createTag("React")).resolves.toEqual({
     success: false,
     error: "이미 존재하는 태그입니다.",

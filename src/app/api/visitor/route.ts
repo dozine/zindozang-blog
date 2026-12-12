@@ -1,3 +1,4 @@
+import { errorResponse } from "@/lib/api/errors";
 import prisma from "@/lib/db/prisma";
 import { NextRequest, NextResponse } from "next/server";
 import type { GetVisitorStatsResponse, TrackVisitorResponse } from "@/types/api/visitor";
@@ -51,11 +52,11 @@ export async function POST(req: NextRequest) {
     try {
       input = raw ? JSON.parse(raw) : {};
     } catch {
-      return NextResponse.json({ message: "유효한 JSON을 입력해주세요." }, { status: 400 });
+      return errorResponse("INVALID_REQUEST", { message: "유효한 JSON을 입력해주세요." });
     }
     const parsed = trackVisitorRequestSchema.safeParse(input);
     if (!parsed.success) {
-      return NextResponse.json({ message: "유입 정보를 확인해주세요." }, { status: 400 });
+      return errorResponse("INVALID_REQUEST", { message: "유입 정보를 확인해주세요." });
     }
     const attribution = normalizeVisitorAttribution(parsed.data, req.nextUrl.origin);
 
@@ -99,7 +100,7 @@ export async function POST(req: NextRequest) {
     return response;
   } catch (error) {
     console.error("Visitor tracking error:", error);
-    return NextResponse.json({ error: "Failed to track visitor" }, { status: 500 });
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 }
 
@@ -118,6 +119,6 @@ export async function GET() {
     });
   } catch (error) {
     console.error("Failed to get visitor stats:", error);
-    return NextResponse.json({ error: "Failed to get stats" }, { status: 500 });
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 }

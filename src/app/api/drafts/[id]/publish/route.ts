@@ -1,3 +1,6 @@
+import { draftError } from "@/lib/api/draftError";
+import { ServerError } from "@/lib/api/serverError";
+import { errorResponse } from "@/lib/api/errors";
 import { resolvePostSlug } from "@/lib/utils/slug";
 import type { DraftIdRequest } from "@/types/api/draft";
 import { randomUUID } from "crypto";
@@ -5,23 +8,22 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db/prisma";
 import { getAuthSession } from "@/lib/services/authService";
 import { parseApiRequest } from "@/lib/zod/request";
-import { publishDraftSchema } from "@/lib/zod/draft";
-import {
-  draftVersionWhere,
-  DraftError,
-  draftError,
-  replaceDraftTags,
-} from "@/lib/services/draftServer";
+import { publishDraftSchema, draftIdSchema } from "@/lib/zod/draft";
+import { draftVersionWhere, replaceDraftTags } from "@/lib/services/draftServer";
 import { toPostResponse } from "@/lib/serializers/responses";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<DraftIdRequest> }) {
-  const email = (await getAuthSession())?.user?.email;
-  if (!email) return NextResponse.json({ message: "로그인이 필요합니다." }, { status: 401 });
-  const parsed = await parseApiRequest(req, publishDraftSchema);
-  if (!parsed.success) return parsed.response;
-  const { id } = await params;
-  const body = parsed.data;
   try {
+    const email = (await getAuthSession())?.user?.email;
+    if (!email) return errorResponse("UNAUTHORIZED");
+    const parsed = await parseApiRequest(req, publishDraftSchema);
+    if (!parsed.success) return parsed.response;
+    const path = draftIdSchema.safeParse(await params);
+    if (!path.success) {
+      return errorResponse("INVALID_REQUEST", { message: "유효하지 않은 초안 ID입니다." });
+    }
+    const { id } = path.data;
+    const body = parsed.data;
     const post = await prisma.$transaction(async (tx) => {
       const previous =
         body.slug === undefined
@@ -47,8 +49,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<Draft
           isPublished: body.isPublished ?? false,
         },
       });
-      if (result.count !== 1)
-        throw new DraftError("초안이 변경되었거나 이미 게시되었습니다. 다시 불러와주세요.");
+      if (result.count !== 1) throw new ServerError("DRAFT_CONFLICT");
       await replaceDraftTags(tx, id, body.tags ?? []);
       return tx.post.findUniqueOrThrow({
         where: { id },

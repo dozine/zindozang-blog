@@ -300,3 +300,60 @@ test("게시 요청에서 주소를 생략하면 초안에 보관한 주소를 �
     expect.objectContaining({ data: expect.objectContaining({ slug: "saved-address" }) })
   );
 });
+
+test.each([
+  ["목록", () => list()],
+  ["저장", () => save(req({ content }))],
+  ["상세", () => load(req(), context)],
+  ["삭제", () => remove(req({ updatedAt: date.toISOString() }), context)],
+  ["게시", () => publish(req({}), context)],
+] as const)("초안 %s: 인증 조회 예외를 공통 오류로 응답한다", async (_name, handler) => {
+  const error = new Error("private auth failure");
+  jest.mocked(getAuthSession).mockRejectedValueOnce(error);
+  const log = jest.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const response = await handler();
+    expect(response.status).toBe(500);
+    expect(response.headers.get("content-type")).toContain("application/json");
+    expect(await response.json()).toEqual({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "요청을 처리하지 못했습니다. 잠시 후 다시 시도해주세요.",
+    });
+    expect(log).toHaveBeenCalledWith("Draft error:", error);
+    expect(db.post.findMany).not.toHaveBeenCalled();
+    expect(db.post.findFirst).not.toHaveBeenCalled();
+    expect(db.$transaction).not.toHaveBeenCalled();
+  } finally {
+    log.mockRestore();
+  }
+});
+
+describe.each(["", "   ", "undefined", "null", " post-1 "])("잘못된 초안 ID %p", (id) => {
+  const invalidContext = { params: Promise.resolve({ id }) };
+  test.each([
+    ["조회", () => load(req(), invalidContext)],
+    ["삭제", () => remove(req({ updatedAt: date.toISOString() }), invalidContext)],
+    [
+      "게시",
+      () =>
+        publish(
+          req({ title: "제목", desc: "내용", updatedAt: date.toISOString() }),
+          invalidContext
+        ),
+    ],
+    ["저장", () => save(req({ id, updatedAt: date.toISOString(), content }))],
+  ] as const)("%s는 DB 작업 전에 거부한다", async (_name, handler) => {
+    const response = await handler();
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: "INVALID_REQUEST" });
+    expect(db.post.findFirst).not.toHaveBeenCalled();
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+});
+
+test("잘못된 경로 ID도 인증 확인을 우회하지 않는다", async () => {
+  jest.mocked(getAuthSession).mockResolvedValue(null);
+  const response = await load(req(), { params: Promise.resolve({ id: "undefined" }) });
+  expect(response.status).toBe(401);
+  expect(await response.json()).toMatchObject({ code: "UNAUTHORIZED" });
+});

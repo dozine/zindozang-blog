@@ -1,16 +1,16 @@
+import { errorResponse } from "@/lib/api/errors";
 import { randomUUID } from "crypto";
 import { resolvePostSlug } from "@/lib/utils/slug";
-import { DEFAULT_POST_FONT } from "@/lib/constants/post";
+import { DEFAULT_POST_FONT, POST_PER_PAGE } from "@/lib/constants/post";
 import { publishedPostWhere } from "@/lib/data/postStatus";
 import { getAuthSession } from "@/lib/services/authService";
 import prisma from "@/lib/db/prisma";
 import { toPostResponse } from "@/lib/serializers/responses";
-import { createPostSchema } from "@/lib/zod/post";
+import { createPostSchema, postListQuerySchema } from "@/lib/zod/post";
 import { parseApiRequest } from "@/lib/zod/request";
 import { Prisma, Tag } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 
-const POST_PER_PAGE = 10;
 type PostWithRelations = Prisma.PostGetPayload<{
   include: {
     user: true;
@@ -33,64 +33,72 @@ type FormattedPost = Omit<PostWithRelations, "tags" | "user"> & {
 };
 
 export const GET = async (req: NextRequest) => {
-  const session = await getAuthSession();
-  const { searchParams } = new URL(req.url);
-  const cat: string | null = searchParams.get("cat");
-  const tagsParam: string | null = searchParams.get("tags");
-  const pageParam: string | null = searchParams.get("page");
-
-  const page: number = pageParam ? parseInt(pageParam, 10) : 1;
-  const skip: number = Math.max(0, POST_PER_PAGE * (page - 1));
-
-  const selectedTags: string[] = tagsParam ? tagsParam.split(".").filter((tag) => tag !== "") : [];
-  let where: Prisma.PostWhereInput = {
-    isPublished: true,
-    ...(cat && { catSlug: cat }),
-    ...(selectedTags.length > 0 && {
-      tags: {
-        some: {
-          tag: {
-            name: { in: selectedTags },
-          },
-        },
-      },
-    }),
-  };
-
-  const userEmail = session?.user?.email;
-  if (userEmail) {
-    if (process.env.MYEMAIL && userEmail === process.env.MYEMAIL) {
-      delete where.isPublished; // 관리자는 모든 글을 볼 수 있도록
-    } else {
-      where = {
-        AND: [
-          { ...where, isPublished: undefined },
-          {
-            OR: [{ isPublished: true }, { userEmail }],
-          },
-        ],
-      };
-    }
-  }
-
-  where = { AND: [where, publishedPostWhere] };
-
-  const query: Prisma.PostFindManyArgs = {
-    take: POST_PER_PAGE,
-    skip: skip,
-    where,
-    orderBy: { createdAt: "desc" },
-    include: {
-      user: true,
-      tags: {
-        include: {
-          tag: true,
-        },
-      },
-    },
-  };
-
   try {
+    const session = await getAuthSession();
+    const { searchParams } = new URL(req.url);
+    const cat: string | null = searchParams.get("cat");
+    const tagsParam: string | null = searchParams.get("tags");
+    const pageParam: string | null = searchParams.get("page");
+
+    const parsed = postListQuerySchema.safeParse({ page: pageParam ?? "1" });
+    if (!parsed.success) {
+      return errorResponse("INVALID_REQUEST", {
+        message: "페이지는 조회 가능한 범위의 양의 정수로 입력해주세요.",
+      });
+    }
+    const { page } = parsed.data;
+    const skip = POST_PER_PAGE * (page - 1);
+
+    const selectedTags: string[] = tagsParam
+      ? tagsParam.split(".").filter((tag) => tag !== "")
+      : [];
+    let where: Prisma.PostWhereInput = {
+      isPublished: true,
+      ...(cat && { catSlug: cat }),
+      ...(selectedTags.length > 0 && {
+        tags: {
+          some: {
+            tag: {
+              name: { in: selectedTags },
+            },
+          },
+        },
+      }),
+    };
+
+    const userEmail = session?.user?.email;
+    if (userEmail) {
+      if (process.env.MYEMAIL && userEmail === process.env.MYEMAIL) {
+        delete where.isPublished; // 관리자는 모든 글을 볼 수 있도록
+      } else {
+        where = {
+          AND: [
+            { ...where, isPublished: undefined },
+            {
+              OR: [{ isPublished: true }, { userEmail }],
+            },
+          ],
+        };
+      }
+    }
+
+    where = { AND: [where, publishedPostWhere] };
+
+    const query: Prisma.PostFindManyArgs = {
+      take: POST_PER_PAGE,
+      skip: skip,
+      where,
+      orderBy: { createdAt: "desc" },
+      include: {
+        user: true,
+        tags: {
+          include: {
+            tag: true,
+          },
+        },
+      },
+    };
+
     const posts = (await prisma.post.findMany(query)) as PostWithRelations[];
     const count = await prisma.post.count({ where: query.where });
 
@@ -112,24 +120,21 @@ export const GET = async (req: NextRequest) => {
       },
     });
   } catch (err) {
-    console.log(err);
-    return new NextResponse(JSON.stringify({ message: "Something went wrong!" }), { status: 500 });
+    console.error(err);
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 };
 
 //CREATE A POST
 export const POST = async (req: NextRequest) => {
-  const session = await getAuthSession();
-
-  const userEmail = session?.user?.email;
-  if (!userEmail) {
-    return new NextResponse(JSON.stringify({ message: "Not Authenticated!" }), {
-      status: 401,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
-
   try {
+    const session = await getAuthSession();
+
+    const userEmail = session?.user?.email;
+    if (!userEmail) {
+      return errorResponse("UNAUTHORIZED");
+    }
+
     const validation = await parseApiRequest(req, createPostSchema);
     if (validation.success === false) return validation.response;
     const body = validation.data;
@@ -200,12 +205,9 @@ export const POST = async (req: NextRequest) => {
     });
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
-      return NextResponse.json(
-        { message: "이미 사용 중인 게시글 주소입니다. 다른 주소를 입력해주세요." },
-        { status: 409 }
-      );
+      return errorResponse("POST_ALREADY_EXISTS");
     }
-    console.log("Error creating post:", err);
-    return new NextResponse(JSON.stringify({ message: "Something went wrong!" }), { status: 500 });
+    console.error("Error creating post:", err);
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 };

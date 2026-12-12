@@ -110,7 +110,10 @@ test.each([
 ])("returns 400 for malformed JSON in %s", async (_name, run) => {
   const response = await run();
   expect(response.status).toBe(400);
-  expect(await response.json()).toEqual({ message: "유효한 JSON을 입력해주세요." });
+  expect(await response.json()).toEqual({
+    code: "INVALID_REQUEST",
+    message: "유효한 JSON을 입력해주세요.",
+  });
   expect(db.$transaction).not.toHaveBeenCalled();
   expect(db.post.findUnique).not.toHaveBeenCalled();
   expect(db.category.findUnique).not.toHaveBeenCalled();
@@ -135,7 +138,10 @@ test.each(["", "?id=", "?id=%20%20"])(
       new NextRequest(`http://localhost/api/categories${query}`, { method: "DELETE" })
     );
     expect(response.status).toBe(400);
-    expect(await response.text()).toBe("카테고리 id가 없습니다.");
+    expect(await response.json()).toEqual({
+      code: "INVALID_REQUEST",
+      message: "카테고리 id가 없습니다.",
+    });
     expect(db.category.findUnique).not.toHaveBeenCalled();
     expect(db.$transaction).not.toHaveBeenCalled();
   }

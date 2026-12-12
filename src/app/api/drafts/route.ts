@@ -1,3 +1,6 @@
+import { draftError } from "@/lib/api/draftError";
+import { ServerError } from "@/lib/api/serverError";
+import { errorResponse } from "@/lib/api/errors";
 import { toDraftResponse } from "@/lib/serializers/responses";
 import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
@@ -7,17 +10,15 @@ import { parseApiRequest } from "@/lib/zod/request";
 import { saveDraftSchema } from "@/lib/zod/draft";
 import {
   draftVersionWhere,
-  DraftError,
-  draftError,
   draftInclude,
   privateDraftHeaders,
   replaceDraftTags,
 } from "@/lib/services/draftServer";
 
 export async function GET() {
-  const email = (await getAuthSession())?.user?.email;
-  if (!email) return NextResponse.json({ message: "로그인이 필요합니다." }, { status: 401 });
   try {
+    const email = (await getAuthSession())?.user?.email;
+    if (!email) return errorResponse("UNAUTHORIZED");
     const posts = await prisma.post.findMany({
       where: { userEmail: email, status: "DRAFT" },
       orderBy: { updatedAt: "desc" },
@@ -29,21 +30,21 @@ export async function GET() {
   }
 }
 export async function POST(req: NextRequest) {
-  const email = (await getAuthSession())?.user?.email;
-  if (!email) return NextResponse.json({ message: "로그인이 필요합니다." }, { status: 401 });
-  const parsed = await parseApiRequest(req, saveDraftSchema);
-  if (!parsed.success) return parsed.response;
-  const { id, updatedAt, content } = parsed.data;
-  const data = {
-    title: content.title,
-    draftSlug: content.slugInput || null,
-    desc: content.value,
-    fontFamily: content.fontFamily,
-    img: [...new Set([content.thumbnailImg, ...content.uploadedImages].filter(Boolean))],
-    catSlug: content.catSlug || null,
-    isPublished: content.isPublished,
-  };
   try {
+    const email = (await getAuthSession())?.user?.email;
+    if (!email) return errorResponse("UNAUTHORIZED");
+    const parsed = await parseApiRequest(req, saveDraftSchema);
+    if (!parsed.success) return parsed.response;
+    const { id, updatedAt, content } = parsed.data;
+    const data = {
+      title: content.title,
+      draftSlug: content.slugInput || null,
+      desc: content.value,
+      fontFamily: content.fontFamily,
+      img: [...new Set([content.thumbnailImg, ...content.uploadedImages].filter(Boolean))],
+      catSlug: content.catSlug || null,
+      isPublished: content.isPublished,
+    };
     const post = await prisma.$transaction(async (tx) => {
       let postId = id;
       if (postId) {
@@ -56,8 +57,7 @@ export async function POST(req: NextRequest) {
           },
           data,
         });
-        if (claimed.count !== 1)
-          throw new DraftError("초안이 변경되었거나 이미 게시되었습니다. 다시 불러와주세요.");
+        if (claimed.count !== 1) throw new ServerError("DRAFT_CONFLICT");
       } else {
         const created = await tx.post.create({
           data: { ...data, userEmail: email, status: "DRAFT", slug: `draft-${randomUUID()}` },

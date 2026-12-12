@@ -1,11 +1,17 @@
 import { z } from "zod";
+import { requiredText } from "./common";
 import { postRecoverySchema } from "./postRecovery";
 import { updatePostSchema, postSlugInputSchema } from "./post";
+
+const draftIdValueSchema = requiredText("유효하지 않은 초안 ID입니다.").refine(
+  (id) => id.trim() === id && id !== "undefined" && id !== "null",
+  "유효하지 않은 초안 ID입니다."
+);
 
 export const draftContentSchema = postRecoverySchema.shape.content;
 export const saveDraftSchema = z
   .object({
-    id: z.string().min(1).optional(),
+    id: draftIdValueSchema.optional(),
     updatedAt: z.iso.datetime().nullable().optional(),
     content: draftContentSchema,
   })
@@ -22,5 +28,5 @@ export const draftResponseSchema = z.object({
 });
 
 export const draftListResponseSchema = z.array(draftResponseSchema);
-export const draftIdSchema = z.object({ id: z.string().min(1) });
+export const draftIdSchema = z.object({ id: draftIdValueSchema });
 export const deleteDraftResponseSchema = z.object({ success: z.literal(true) });
