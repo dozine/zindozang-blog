@@ -1,3 +1,4 @@
+import { serverErrorResponse } from "@/lib/api/serverError";
 import { errorResponse } from "@/lib/api/errors";
 import { requireAdmin } from "@/lib/services/requireAdmin";
 import { NextRequest, NextResponse } from "next/server";
@@ -55,8 +56,10 @@ export const POST = async (req: NextRequest) => {
       { status: 201 }
     );
   } catch (err) {
-    console.error("카테고리 생성 오류:", err);
-    return errorResponse("INTERNAL_SERVER_ERROR");
+    return serverErrorResponse(err, {
+      context: "카테고리 생성 오류:",
+      prismaErrors: { P2002: "CATEGORY_ALREADY_EXISTS" },
+    });
   }
 };
 
@@ -97,7 +100,9 @@ export const DELETE = async (req: NextRequest) => {
       { status: 200 }
     );
   } catch (err) {
-    console.error("카테고리 삭제 오류:", err);
-    return errorResponse("INTERNAL_SERVER_ERROR");
+    return serverErrorResponse(err, {
+      context: "카테고리 삭제 오류:",
+      prismaErrors: { P2025: "CATEGORY_NOT_FOUND" },
+    });
   }
 };

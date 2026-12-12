@@ -1,3 +1,4 @@
+import { serverErrorResponse } from "@/lib/api/serverError";
 import { errorResponse } from "@/lib/api/errors";
 import { getAuthSession } from "@/lib/services/authService";
 import prisma from "@/lib/db/prisma";
@@ -46,8 +47,10 @@ export const GET = async (req: NextRequest, { params }: { params: Promise<PostSl
       headers: { "Content-Type": "application/json" },
     });
   } catch (err) {
-    console.error("Error", err);
-    return errorResponse("INTERNAL_SERVER_ERROR");
+    return serverErrorResponse(err, {
+      context: "Error",
+      prismaErrors: { P2025: "POST_NOT_FOUND" },
+    });
   }
 };
 
@@ -89,8 +92,10 @@ export const DELETE = async (
       headers: { "Content-Type": "application/json" },
     });
   } catch (err) {
-    console.error("Errror deleting post:", err);
-    return errorResponse("INTERNAL_SERVER_ERROR");
+    return serverErrorResponse(err, {
+      context: "Errror deleting post:",
+      prismaErrors: { P2025: "POST_NOT_FOUND" },
+    });
   }
 };
 

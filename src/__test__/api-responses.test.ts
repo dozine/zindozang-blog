@@ -652,3 +652,91 @@ test.each([
     log.mockRestore();
   }
 });
+
+describe("DB 작업 도중 발생한 중복·대상 없음 응답", () => {
+  const cases = [
+    {
+      name: "카테고리 생성 경쟁",
+      dbCode: "P2002",
+      code: "CATEGORY_ALREADY_EXISTS",
+      message: "이미 사용 중인 slug입니다.",
+      status: 409,
+      run: (error: Error) => {
+        db.category.findUnique.mockResolvedValue(null);
+        db.category.create.mockRejectedValueOnce(error);
+        return createCategory(request("POST", { title: "Notes", slug: "notes" }));
+      },
+    },
+    {
+      name: "카테고리 삭제 경쟁",
+      dbCode: "P2025",
+      code: "CATEGORY_NOT_FOUND",
+      message: "카테고리를 찾을 수 없습니다.",
+      status: 404,
+      run: (error: Error) => {
+        db.category.findUnique.mockResolvedValue(category);
+        db.category.delete.mockRejectedValueOnce(error);
+        return deleteCategory(
+          new NextRequest("http://localhost/api/categories?id=category-1", { method: "DELETE" })
+        );
+      },
+    },
+    {
+      name: "게시글 조회수 갱신 중 삭제",
+      dbCode: "P2025",
+      code: "POST_NOT_FOUND",
+      message: "게시글을 찾을 수 없습니다.",
+      status: 404,
+      run: (error: Error) => {
+        db.post.findUnique.mockResolvedValue(fullPost);
+        db.post.update.mockRejectedValueOnce(error);
+        return readPost(request(), slugParams);
+      },
+    },
+    {
+      name: "게시글 삭제 경쟁",
+      dbCode: "P2025",
+      code: "POST_NOT_FOUND",
+      message: "게시글을 찾을 수 없습니다.",
+      status: 404,
+      run: (error: Error) => {
+        db.post.findUnique.mockResolvedValue(fullPost);
+        db.post.delete.mockRejectedValueOnce(error);
+        return deletePost(request("DELETE"), slugParams);
+      },
+    },
+  ];
+
+  test.each(cases)(
+    "$name: 예상 가능한 DB 오류를 매핑한다",
+    async ({ dbCode, code, message, status, run }) => {
+      const error = new Prisma.PrismaClientKnownRequestError("private DB detail", {
+        code: dbCode,
+        clientVersion: "test",
+      });
+      const response = await run(error);
+      expect(response.status).toBe(status);
+      expect(response.headers.get("content-type")).toContain("application/json");
+      expect(await response.json()).toEqual({ code, message });
+    }
+  );
+
+  test.each(cases)("$name: 알 수 없는 DB 오류는 500으로 기록한다", async ({ run }) => {
+    const error = new Prisma.PrismaClientKnownRequestError("private DB detail", {
+      code: "P2010",
+      clientVersion: "test",
+    });
+    const log = jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const response = await run(error);
+      expect(response.status).toBe(500);
+      expect(await response.json()).toEqual({
+        code: "INTERNAL_SERVER_ERROR",
+        message: "요청을 처리하지 못했습니다. 잠시 후 다시 시도해주세요.",
+      });
+      expect(log).toHaveBeenCalledWith(expect.any(String), error);
+    } finally {
+      log.mockRestore();
+    }
+  });
+});
