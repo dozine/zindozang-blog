@@ -327,3 +327,33 @@ test.each([
     log.mockRestore();
   }
 });
+
+describe.each(["", "   ", "undefined", "null", " post-1 "])("잘못된 초안 ID %p", (id) => {
+  const invalidContext = { params: Promise.resolve({ id }) };
+  test.each([
+    ["조회", () => load(req(), invalidContext)],
+    ["삭제", () => remove(req({ updatedAt: date.toISOString() }), invalidContext)],
+    [
+      "게시",
+      () =>
+        publish(
+          req({ title: "제목", desc: "내용", updatedAt: date.toISOString() }),
+          invalidContext
+        ),
+    ],
+    ["저장", () => save(req({ id, updatedAt: date.toISOString(), content }))],
+  ] as const)("%s는 DB 작업 전에 거부한다", async (_name, handler) => {
+    const response = await handler();
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: "INVALID_REQUEST" });
+    expect(db.post.findFirst).not.toHaveBeenCalled();
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+});
+
+test("잘못된 경로 ID도 인증 확인을 우회하지 않는다", async () => {
+  jest.mocked(getAuthSession).mockResolvedValue(null);
+  const response = await load(req(), { params: Promise.resolve({ id: "undefined" }) });
+  expect(response.status).toBe(401);
+  expect(await response.json()).toMatchObject({ code: "UNAUTHORIZED" });
+});

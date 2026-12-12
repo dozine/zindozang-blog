@@ -1,5 +1,7 @@
 import type { PostFont } from "@/types/post";
 
+export const POST_PER_PAGE = 10;
+
 export const DEFAULT_POST_FONT = "serif";
 export const POST_FONTS = {
   serif: { label: "명조체", family: "var(--font-noto-serif-kr), serif" },

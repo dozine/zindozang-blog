@@ -1,17 +1,16 @@
 import { errorResponse } from "@/lib/api/errors";
 import { randomUUID } from "crypto";
 import { resolvePostSlug } from "@/lib/utils/slug";
-import { DEFAULT_POST_FONT } from "@/lib/constants/post";
+import { DEFAULT_POST_FONT, POST_PER_PAGE } from "@/lib/constants/post";
 import { publishedPostWhere } from "@/lib/data/postStatus";
 import { getAuthSession } from "@/lib/services/authService";
 import prisma from "@/lib/db/prisma";
 import { toPostResponse } from "@/lib/serializers/responses";
-import { createPostSchema } from "@/lib/zod/post";
+import { createPostSchema, postListQuerySchema } from "@/lib/zod/post";
 import { parseApiRequest } from "@/lib/zod/request";
 import { Prisma, Tag } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 
-const POST_PER_PAGE = 10;
 type PostWithRelations = Prisma.PostGetPayload<{
   include: {
     user: true;
@@ -41,8 +40,14 @@ export const GET = async (req: NextRequest) => {
     const tagsParam: string | null = searchParams.get("tags");
     const pageParam: string | null = searchParams.get("page");
 
-    const page: number = pageParam ? parseInt(pageParam, 10) : 1;
-    const skip: number = Math.max(0, POST_PER_PAGE * (page - 1));
+    const parsed = postListQuerySchema.safeParse({ page: pageParam ?? "1" });
+    if (!parsed.success) {
+      return errorResponse("INVALID_REQUEST", {
+        message: "페이지는 조회 가능한 범위의 양의 정수로 입력해주세요.",
+      });
+    }
+    const { page } = parsed.data;
+    const skip = POST_PER_PAGE * (page - 1);
 
     const selectedTags: string[] = tagsParam
       ? tagsParam.split(".").filter((tag) => tag !== "")

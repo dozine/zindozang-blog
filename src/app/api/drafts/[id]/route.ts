@@ -4,7 +4,7 @@ import { errorResponse } from "@/lib/api/errors";
 import { toDraftResponse } from "@/lib/serializers/responses";
 import type { DraftIdRequest } from "@/types/api/draft";
 import { parseApiRequest } from "@/lib/zod/request";
-import { deleteDraftSchema } from "@/lib/zod/draft";
+import { deleteDraftSchema, draftIdSchema } from "@/lib/zod/draft";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db/prisma";
 import { getAuthSession } from "@/lib/services/authService";
@@ -14,8 +14,13 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<Draft
   try {
     const email = (await getAuthSession())?.user?.email;
     if (!email) return errorResponse("UNAUTHORIZED");
+    const path = draftIdSchema.safeParse(await params);
+    if (!path.success) {
+      return errorResponse("INVALID_REQUEST", { message: "유효하지 않은 초안 ID입니다." });
+    }
+    const { id } = path.data;
     const post = await prisma.post.findFirst({
-      where: { id: (await params).id, userEmail: email, status: "DRAFT" },
+      where: { id, userEmail: email, status: "DRAFT" },
       include: draftInclude,
     });
     if (!post) return errorResponse("DRAFT_NOT_FOUND");
@@ -31,7 +36,11 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<Dra
     if (!email) return errorResponse("UNAUTHORIZED");
     const parsed = await parseApiRequest(req, deleteDraftSchema);
     if (!parsed.success) return parsed.response;
-    const { id } = await params;
+    const path = draftIdSchema.safeParse(await params);
+    if (!path.success) {
+      return errorResponse("INVALID_REQUEST", { message: "유효하지 않은 초안 ID입니다." });
+    }
+    const { id } = path.data;
     await prisma.$transaction(async (tx) => {
       const draft = await tx.post.findFirst({ where: { id, userEmail: email, status: "DRAFT" } });
       if (!draft) throw new ServerError("DRAFT_NOT_FOUND");

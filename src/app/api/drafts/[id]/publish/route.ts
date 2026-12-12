@@ -8,7 +8,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db/prisma";
 import { getAuthSession } from "@/lib/services/authService";
 import { parseApiRequest } from "@/lib/zod/request";
-import { publishDraftSchema } from "@/lib/zod/draft";
+import { publishDraftSchema, draftIdSchema } from "@/lib/zod/draft";
 import { draftVersionWhere, replaceDraftTags } from "@/lib/services/draftServer";
 import { toPostResponse } from "@/lib/serializers/responses";
 
@@ -18,7 +18,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<Draft
     if (!email) return errorResponse("UNAUTHORIZED");
     const parsed = await parseApiRequest(req, publishDraftSchema);
     if (!parsed.success) return parsed.response;
-    const { id } = await params;
+    const path = draftIdSchema.safeParse(await params);
+    if (!path.success) {
+      return errorResponse("INVALID_REQUEST", { message: "유효하지 않은 초안 ID입니다." });
+    }
+    const { id } = path.data;
     const body = parsed.data;
     const post = await prisma.$transaction(async (tx) => {
       const previous =

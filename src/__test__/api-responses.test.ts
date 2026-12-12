@@ -740,3 +740,29 @@ describe("DB 작업 도중 발생한 중복·대상 없음 응답", () => {
     }
   });
 });
+
+test.each(["", "abc", "2abc", "0", "-1", "1.5", "1e2", " 2", "9007199254740992", "214748366"])(
+  "잘못된 page=%s는 DB 조회 전에 거부한다",
+  async (page) => {
+    const response = await listPosts(
+      new NextRequest(`http://localhost/api/posts?page=${encodeURIComponent(page)}`)
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: "INVALID_REQUEST" });
+    expect(db.post.findMany).not.toHaveBeenCalled();
+    expect(db.post.count).not.toHaveBeenCalled();
+  }
+);
+
+test.each([
+  ["", 0],
+  ["?page=1", 0],
+  ["?page=2", 10],
+  ["?page=214748365", 2147483640],
+] as const)("유효한 페이지는 올바른 skip으로 조회한다: %s", async (query, skip) => {
+  db.post.findMany.mockResolvedValue([]);
+  db.post.count.mockResolvedValue(0);
+  const response = await listPosts(new NextRequest(`http://localhost/api/posts${query}`));
+  expect(response.status).toBe(200);
+  expect(db.post.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip, take: 10 }));
+});
