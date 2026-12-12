@@ -1,3 +1,4 @@
+import { errorResponse } from "@/lib/api/errors";
 import { resolvePostSlug } from "@/lib/utils/slug";
 import type { DraftIdRequest } from "@/types/api/draft";
 import { randomUUID } from "crypto";
@@ -16,7 +17,7 @@ import { toPostResponse } from "@/lib/serializers/responses";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<DraftIdRequest> }) {
   const email = (await getAuthSession())?.user?.email;
-  if (!email) return NextResponse.json({ message: "로그인이 필요합니다." }, { status: 401 });
+  if (!email) return errorResponse("UNAUTHORIZED");
   const parsed = await parseApiRequest(req, publishDraftSchema);
   if (!parsed.success) return parsed.response;
   const { id } = await params;
@@ -47,8 +48,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<Draft
           isPublished: body.isPublished ?? false,
         },
       });
-      if (result.count !== 1)
-        throw new DraftError("초안이 변경되었거나 이미 게시되었습니다. 다시 불러와주세요.");
+      if (result.count !== 1) throw new DraftError("DRAFT_CONFLICT");
       await replaceDraftTags(tx, id, body.tags ?? []);
       return tx.post.findUniqueOrThrow({
         where: { id },

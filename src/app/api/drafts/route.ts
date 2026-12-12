@@ -1,3 +1,4 @@
+import { errorResponse } from "@/lib/api/errors";
 import { toDraftResponse } from "@/lib/serializers/responses";
 import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
@@ -16,7 +17,7 @@ import {
 
 export async function GET() {
   const email = (await getAuthSession())?.user?.email;
-  if (!email) return NextResponse.json({ message: "로그인이 필요합니다." }, { status: 401 });
+  if (!email) return errorResponse("UNAUTHORIZED");
   try {
     const posts = await prisma.post.findMany({
       where: { userEmail: email, status: "DRAFT" },
@@ -30,7 +31,7 @@ export async function GET() {
 }
 export async function POST(req: NextRequest) {
   const email = (await getAuthSession())?.user?.email;
-  if (!email) return NextResponse.json({ message: "로그인이 필요합니다." }, { status: 401 });
+  if (!email) return errorResponse("UNAUTHORIZED");
   const parsed = await parseApiRequest(req, saveDraftSchema);
   if (!parsed.success) return parsed.response;
   const { id, updatedAt, content } = parsed.data;
@@ -56,8 +57,7 @@ export async function POST(req: NextRequest) {
           },
           data,
         });
-        if (claimed.count !== 1)
-          throw new DraftError("초안이 변경되었거나 이미 게시되었습니다. 다시 불러와주세요.");
+        if (claimed.count !== 1) throw new DraftError("DRAFT_CONFLICT");
       } else {
         const created = await tx.post.create({
           data: { ...data, userEmail: email, status: "DRAFT", slug: `draft-${randomUUID()}` },

@@ -1,4 +1,4 @@
-import { getErrorMessage } from "@/lib/utils/error";
+import { errorResponse } from "@/lib/api/errors";
 import { requireAdmin } from "@/lib/services/requireAdmin";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db/prisma";
@@ -19,9 +19,7 @@ export const GET = async () => {
     return NextResponse.json(categories.map(toCategoryResponse), { status: 200 });
   } catch (err) {
     console.error("카테고리 조회 오류:", err);
-    return new NextResponse(`카테고리 조회 중 오류 발생 : ${getErrorMessage(err, "알수없는 오류")}`, {
-      status: 500,
-    });
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 };
 
@@ -40,7 +38,7 @@ export const POST = async (req: NextRequest) => {
     });
 
     if (existingCategory) {
-      return new NextResponse("이미 사용 중인 slug입니다.", { status: 400 });
+      return errorResponse("CATEGORY_ALREADY_EXISTS");
     }
 
     // 새 카테고리 생성
@@ -58,9 +56,7 @@ export const POST = async (req: NextRequest) => {
     );
   } catch (err) {
     console.error("카테고리 생성 오류:", err);
-    return new NextResponse("카테고리 생성 중 오류 발생: " + getErrorMessage(err, "알 수 없는 오류"), {
-      status: 500,
-    });
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 };
 
@@ -73,7 +69,7 @@ export const DELETE = async (req: NextRequest) => {
     const { searchParams } = new URL(req.url);
     const validation = deleteCategorySchema.safeParse({ id: searchParams.get("id") });
     if (!validation.success) {
-      return new NextResponse("카테고리 id가 없습니다.", { status: 400 });
+      return errorResponse("INVALID_REQUEST", { message: "카테고리 id가 없습니다." });
     }
     const { id } = validation.data;
 
@@ -83,9 +79,7 @@ export const DELETE = async (req: NextRequest) => {
     });
 
     if (!categoryToDelete) {
-      return new NextResponse("해당 카테고리를 찾을 수 없습니다.", {
-        status: 404,
-      });
+      return errorResponse("CATEGORY_NOT_FOUND");
     }
 
     const deleted: Category = await prisma.$transaction(async (tx) => {
@@ -98,11 +92,12 @@ export const DELETE = async (req: NextRequest) => {
       });
     });
 
-    return NextResponse.json({ message: "카테고리 삭제 완료", deleted: toCategoryResponse(deleted) }, { status: 200 });
+    return NextResponse.json(
+      { message: "카테고리 삭제 완료", deleted: toCategoryResponse(deleted) },
+      { status: 200 }
+    );
   } catch (err) {
     console.error("카테고리 삭제 오류:", err);
-    return new NextResponse("카테고리 삭제 중 오류 발생: " + getErrorMessage(err, "알 수 없는 오류"), {
-      status: 500,
-    });
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 };

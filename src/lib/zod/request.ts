@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { errorResponse } from "@/lib/api/errors";
+import type { NextResponse } from "next/server";
 import type { z } from "zod";
 import { parseJson } from "./parse";
 
@@ -14,5 +15,5 @@ export async function parseApiRequest<T>(
     result.reason === "invalid_json"
       ? "유효한 JSON을 입력해주세요."
       : result.message || "요청 데이터를 확인해주세요.";
-  return { success: false, response: NextResponse.json({ message }, { status: 400 }) };
+  return { success: false, response: errorResponse("INVALID_REQUEST", { message }) };
 }

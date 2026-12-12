@@ -41,7 +41,16 @@ export async function createTag(
     if (!res.ok) {
       if (res.status === 409) {
         const body: unknown = await res.json().catch(() => null);
-        const existing = tagResponseSchema.safeParse(body);
+        const existing = tagResponseSchema.safeParse(
+          typeof body === "object" &&
+            body !== null &&
+            "data" in body &&
+            typeof body.data === "object" &&
+            body.data !== null &&
+            "existingTag" in body.data
+            ? body.data.existingTag
+            : undefined
+        );
         if (existing.success) {
           return { success: false, error: "이미 존재하는 태그입니다.", existingTag: existing.data };
         }

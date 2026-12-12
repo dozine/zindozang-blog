@@ -187,7 +187,11 @@ test("tag list, duplicate response and detail expose only declared fields", asyn
     .mockResolvedValueOnce({ ...tag, posts: [{ ...relation, post }] });
   const duplicate = await createTag(request("POST", { name: "React" }));
   expect(duplicate.status).toBe(409);
-  expect(await duplicate.json()).toEqual(publicTag);
+  expect(await duplicate.json()).toEqual({
+    code: "TAG_ALREADY_EXISTS",
+    message: "이미 존재하는 태그 이름입니다.",
+    data: { existingTag: publicTag },
+  });
   const detail = await readTag(request(), tagParams);
   expect(await detail.json()).toEqual({
     ...publicTag,
@@ -281,7 +285,7 @@ test("private post detail is denied without returning its contents", async () =>
   db.post.findUnique.mockResolvedValue({ ...fullPost, isPublished: false });
   const response = await readPost(request(), slugParams);
   expect(response.status).toBe(403);
-  expect(await response.json()).toEqual({ message: "Unauthorized" });
+  expect(await response.json()).toEqual({ code: "FORBIDDEN", message: "접근 권한이 없습니다." });
   expect(db.post.update).not.toHaveBeenCalled();
 });
 
@@ -567,4 +571,33 @@ test.each(["!!!", "undefined"])("unusable custom slugs are rejected: %s", async 
     400
   );
   expect(db.post.create).not.toHaveBeenCalled();
+});
+
+test("카테고리 중복은 공통 409 에러로 응답한다", async () => {
+  db.category.findUnique.mockResolvedValue(category);
+  const response = await createCategory(request("POST", { title: "Notes", slug: "notes" }));
+  expect(response.status).toBe(409);
+  expect(await response.json()).toEqual({
+    code: "CATEGORY_ALREADY_EXISTS",
+    message: "이미 사용 중인 slug입니다.",
+  });
+  expect(db.category.create).not.toHaveBeenCalled();
+});
+
+test("서버 오류는 내부 예외를 응답에 포함하지 않는다", async () => {
+  const error = new Error("private database connection detail");
+  const log = jest.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    db.category.findMany.mockRejectedValueOnce(error);
+    const response = await listCategories();
+    expect(response.status).toBe(500);
+    expect(response.headers.get("content-type")).toContain("application/json");
+    expect(await response.json()).toEqual({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "요청을 처리하지 못했습니다. 잠시 후 다시 시도해주세요.",
+    });
+    expect(log).toHaveBeenCalledWith("카테고리 조회 오류:", error);
+  } finally {
+    log.mockRestore();
+  }
 });

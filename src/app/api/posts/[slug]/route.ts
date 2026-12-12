@@ -1,3 +1,4 @@
+import { errorResponse } from "@/lib/api/errors";
 import { getAuthSession } from "@/lib/services/authService";
 import prisma from "@/lib/db/prisma";
 import { toPostResponse } from "@/lib/serializers/responses";
@@ -13,10 +14,7 @@ export const GET = async (req: NextRequest, { params }: { params: Promise<PostSl
   const { slug } = await params;
   const session = await getAuthSession();
   if (!postSlugSchema.safeParse({ slug }).success) {
-    return new NextResponse(JSON.stringify({ message: "Invalid post slug" }), {
-      status: 400,
-      headers: { "Content-Type": "application/json" },
-    });
+    return errorResponse("INVALID_REQUEST");
   }
   try {
     const postExists = await prisma.post.findUnique({
@@ -25,17 +23,11 @@ export const GET = async (req: NextRequest, { params }: { params: Promise<PostSl
     });
 
     if (!postExists || postExists.status === "DRAFT") {
-      return new NextResponse(JSON.stringify({ message: "Post not found" }), {
-        status: 404,
-        headers: { "Content-Type": "application/json" },
-      });
+      return errorResponse("POST_NOT_FOUND");
     }
 
     if (!postExists.isPublished && session?.user?.email !== postExists.user.email) {
-      return new NextResponse(JSON.stringify({ message: "Unauthorized" }), {
-        status: 403,
-        headers: { "Content-Type": "application/json" },
-      });
+      return errorResponse("FORBIDDEN");
     }
 
     const post = await prisma.post.update({
@@ -54,11 +46,8 @@ export const GET = async (req: NextRequest, { params }: { params: Promise<PostSl
       headers: { "Content-Type": "application/json" },
     });
   } catch (err) {
-    console.log("Error", err);
-    return new NextResponse(JSON.stringify({ message: "Something went wrong!" }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
+    console.error("Error", err);
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 };
 
@@ -69,30 +58,21 @@ export const DELETE = async (
 ) => {
   const session = await getAuthSession();
   if (!session?.user?.email) {
-    return new NextResponse(JSON.stringify({ message: "Unauthorized" }), {
-      status: 401,
-      headers: { "Content-Type": "application/json" },
-    });
+    return errorResponse("UNAUTHORIZED");
   }
   const { slug } = await params;
   if (!postSlugSchema.safeParse({ slug }).success) {
-    return NextResponse.json({ message: "Invalid post slug" }, { status: 400 });
+    return errorResponse("INVALID_REQUEST");
   }
   try {
     const post: Post | null = await prisma.post.findUnique({
       where: { slug },
     });
     if (!post || post.status === "DRAFT") {
-      return new NextResponse(JSON.stringify({ message: "Post not found" }), {
-        status: 404,
-        headers: { "Content-Type": "application/json" },
-      });
+      return errorResponse("POST_NOT_FOUND");
     }
     if (post.userEmail !== session.user.email) {
-      return new NextResponse(JSON.stringify({ message: "Unauthorized" }), {
-        status: 403,
-        headers: { "Content-Type": "application/json" },
-      });
+      return errorResponse("FORBIDDEN");
     }
 
     await prisma.$transaction(async (tx) => {
@@ -110,10 +90,7 @@ export const DELETE = async (
     });
   } catch (err) {
     console.error("Errror deleting post:", err);
-    return new NextResponse(JSON.stringify({ message: "Something went wrong!" }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 };
 
@@ -121,18 +98,12 @@ export const PUT = async (req: NextRequest, { params }: { params: Promise<PostSl
   try {
     const session = await getAuthSession();
     if (!session?.user?.email) {
-      return new NextResponse(JSON.stringify({ message: "Not Authenticated" }), {
-        status: 401,
-        headers: { "Content-Type": "application/json" },
-      });
+      return errorResponse("UNAUTHORIZED");
     }
 
     const { slug } = await params;
     if (!postSlugSchema.safeParse({ slug }).success) {
-      return new NextResponse(JSON.stringify({ message: "Invalid post slug" }), {
-        status: 400,
-        headers: { "Content-Type": "application/json" },
-      });
+      return errorResponse("INVALID_REQUEST");
     }
 
     const validation = await parseApiRequest(req, updatePostSchema);
@@ -157,17 +128,11 @@ export const PUT = async (req: NextRequest, { params }: { params: Promise<PostSl
     });
 
     if (!post || post.status === "DRAFT") {
-      return new NextResponse(JSON.stringify({ message: "Post not found" }), {
-        status: 404,
-        headers: { "Content-Type": "application/json" },
-      });
+      return errorResponse("POST_NOT_FOUND");
     }
 
     if (post.userEmail !== session.user.email) {
-      return new NextResponse(JSON.stringify({ message: "Unauthorized" }), {
-        status: 403,
-        headers: { "Content-Type": "application/json" },
-      });
+      return errorResponse("FORBIDDEN");
     }
 
     const result = await prisma.$transaction(async (tx) => {
@@ -261,22 +226,13 @@ export const PUT = async (req: NextRequest, { params }: { params: Promise<PostSl
     // Prisma 에러 처리
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       if (error.code === "P2002") {
-        return new NextResponse(JSON.stringify({ message: "Duplicate entry detected" }), {
-          status: 409,
-          headers: { "Content-Type": "application/json" },
-        });
+        return errorResponse("POST_ALREADY_EXISTS");
       }
       if (error.code === "P2025") {
-        return new NextResponse(JSON.stringify({ message: "Record not found" }), {
-          status: 404,
-          headers: { "Content-Type": "application/json" },
-        });
+        return errorResponse("POST_NOT_FOUND");
       }
     }
 
-    return new NextResponse(JSON.stringify({ message: "Internal server error" }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 };

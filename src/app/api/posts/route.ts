@@ -1,3 +1,4 @@
+import { errorResponse } from "@/lib/api/errors";
 import { randomUUID } from "crypto";
 import { resolvePostSlug } from "@/lib/utils/slug";
 import { DEFAULT_POST_FONT } from "@/lib/constants/post";
@@ -112,8 +113,8 @@ export const GET = async (req: NextRequest) => {
       },
     });
   } catch (err) {
-    console.log(err);
-    return new NextResponse(JSON.stringify({ message: "Something went wrong!" }), { status: 500 });
+    console.error(err);
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 };
 
@@ -123,10 +124,7 @@ export const POST = async (req: NextRequest) => {
 
   const userEmail = session?.user?.email;
   if (!userEmail) {
-    return new NextResponse(JSON.stringify({ message: "Not Authenticated!" }), {
-      status: 401,
-      headers: { "Content-Type": "application/json" },
-    });
+    return errorResponse("UNAUTHORIZED");
   }
 
   try {
@@ -200,12 +198,9 @@ export const POST = async (req: NextRequest) => {
     });
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
-      return NextResponse.json(
-        { message: "이미 사용 중인 게시글 주소입니다. 다른 주소를 입력해주세요." },
-        { status: 409 }
-      );
+      return errorResponse("POST_ALREADY_EXISTS");
     }
-    console.log("Error creating post:", err);
-    return new NextResponse(JSON.stringify({ message: "Something went wrong!" }), { status: 500 });
+    console.error("Error creating post:", err);
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 };
