@@ -1,3 +1,5 @@
+import { draftError } from "@/lib/api/draftError";
+import { ServerError } from "@/lib/api/serverError";
 import { errorResponse } from "@/lib/api/errors";
 import { toDraftResponse } from "@/lib/serializers/responses";
 import type { DraftIdRequest } from "@/types/api/draft";
@@ -6,13 +8,7 @@ import { deleteDraftSchema } from "@/lib/zod/draft";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db/prisma";
 import { getAuthSession } from "@/lib/services/authService";
-import {
-  DraftError,
-  draftVersionWhere,
-  draftError,
-  draftInclude,
-  privateDraftHeaders,
-} from "@/lib/services/draftServer";
+import { draftVersionWhere, draftInclude, privateDraftHeaders } from "@/lib/services/draftServer";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<DraftIdRequest> }) {
   const email = (await getAuthSession())?.user?.email;
@@ -38,7 +34,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<Dra
   try {
     await prisma.$transaction(async (tx) => {
       const draft = await tx.post.findFirst({ where: { id, userEmail: email, status: "DRAFT" } });
-      if (!draft) throw new DraftError("DRAFT_NOT_FOUND");
+      if (!draft) throw new ServerError("DRAFT_NOT_FOUND");
       await tx.postTag.deleteMany({ where: { postId: id } });
       const result = await tx.post.deleteMany({
         where: {
@@ -48,7 +44,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<Dra
           ...draftVersionWhere(parsed.data.updatedAt),
         },
       });
-      if (result.count !== 1) throw new DraftError("DRAFT_CONFLICT");
+      if (result.count !== 1) throw new ServerError("DRAFT_CONFLICT");
     });
     return NextResponse.json({ success: true }, { headers: privateDraftHeaders });
   } catch (error) {

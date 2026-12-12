@@ -1,3 +1,5 @@
+import { draftError } from "@/lib/api/draftError";
+import { ServerError } from "@/lib/api/serverError";
 import { errorResponse } from "@/lib/api/errors";
 import { resolvePostSlug } from "@/lib/utils/slug";
 import type { DraftIdRequest } from "@/types/api/draft";
@@ -7,12 +9,7 @@ import prisma from "@/lib/db/prisma";
 import { getAuthSession } from "@/lib/services/authService";
 import { parseApiRequest } from "@/lib/zod/request";
 import { publishDraftSchema } from "@/lib/zod/draft";
-import {
-  draftVersionWhere,
-  DraftError,
-  draftError,
-  replaceDraftTags,
-} from "@/lib/services/draftServer";
+import { draftVersionWhere, replaceDraftTags } from "@/lib/services/draftServer";
 import { toPostResponse } from "@/lib/serializers/responses";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<DraftIdRequest> }) {
@@ -48,7 +45,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<Draft
           isPublished: body.isPublished ?? false,
         },
       });
-      if (result.count !== 1) throw new DraftError("DRAFT_CONFLICT");
+      if (result.count !== 1) throw new ServerError("DRAFT_CONFLICT");
       await replaceDraftTags(tx, id, body.tags ?? []);
       return tx.post.findUniqueOrThrow({
         where: { id },

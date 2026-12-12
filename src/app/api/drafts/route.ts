@@ -1,3 +1,5 @@
+import { draftError } from "@/lib/api/draftError";
+import { ServerError } from "@/lib/api/serverError";
 import { errorResponse } from "@/lib/api/errors";
 import { toDraftResponse } from "@/lib/serializers/responses";
 import { randomUUID } from "crypto";
@@ -8,8 +10,6 @@ import { parseApiRequest } from "@/lib/zod/request";
 import { saveDraftSchema } from "@/lib/zod/draft";
 import {
   draftVersionWhere,
-  DraftError,
-  draftError,
   draftInclude,
   privateDraftHeaders,
   replaceDraftTags,
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
           },
           data,
         });
-        if (claimed.count !== 1) throw new DraftError("DRAFT_CONFLICT");
+        if (claimed.count !== 1) throw new ServerError("DRAFT_CONFLICT");
       } else {
         const created = await tx.post.create({
           data: { ...data, userEmail: email, status: "DRAFT", slug: `draft-${randomUUID()}` },
