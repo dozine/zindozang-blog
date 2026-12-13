@@ -2,6 +2,7 @@
 import { NextRequest } from "next/server";
 import { POST, GET } from "@/app/api/visitor/route";
 import prisma from "@/lib/db/prisma";
+import { trackVisitor } from "@/server/visitors/visitorService";
 import {
   DIRECT_SOURCE,
   getVisitorDay,
@@ -99,4 +100,20 @@ test("유입 저장에 실패하면 성공 쿠키를 발급하지 않는다", as
   } finally {
     log.mockRestore();
   }
+});
+
+test("서버 서비스는 트랜잭션 충돌을 세 번 시도한 뒤 실패를 전달한다", async () => {
+  const conflict = { code: "P2034" };
+  (prisma.$transaction as jest.Mock).mockRejectedValue(conflict);
+  const failure = expect(trackVisitor({}, "https://www.zindozang.com")).rejects.toBe(conflict);
+  await jest.runAllTimersAsync();
+  await failure;
+  expect(prisma.$transaction).toHaveBeenCalledTimes(3);
+});
+
+test("서버 서비스는 트랜잭션 충돌 이외의 실패를 재시도하지 않는다", async () => {
+  const error = new Error("database unavailable");
+  (prisma.$transaction as jest.Mock).mockRejectedValue(error);
+  await expect(trackVisitor({}, "https://www.zindozang.com")).rejects.toBe(error);
+  expect(prisma.$transaction).toHaveBeenCalledTimes(1);
 });

@@ -1,10 +1,9 @@
 /** @jest-environment node */
 import { publishedPostWhere } from "@/lib/data/postStatus";
 import { Prisma } from "@prisma/client";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import prisma from "@/lib/db/prisma";
 import { getAuthSession } from "@/lib/services/authService";
-import { requireAdmin } from "@/lib/services/requireAdmin";
 import { GET as listPosts, POST as createPost } from "@/app/api/posts/route";
 import {
   GET as readPost,
@@ -20,9 +19,13 @@ import { GET as listTags, POST as createTag } from "@/app/api/tags/route";
 import { GET as readTag, DELETE as deleteTag } from "@/app/api/tags/[id]/route";
 import { GET as readVisitor, POST as trackVisitor } from "@/app/api/visitor/route";
 import { getPostData, getPosts } from "@/lib/data/post";
+import {
+  createPost as createServerPost,
+  updatePost as updateServerPost,
+  deletePost as deleteServerPost,
+} from "@/server/posts/postService";
 
 jest.mock("@/lib/services/authService", () => ({ getAuthSession: jest.fn() }));
-jest.mock("@/lib/services/requireAdmin", () => ({ requireAdmin: jest.fn() }));
 jest.mock("@/lib/db/prisma", () => ({
   __esModule: true,
   default: {
@@ -113,12 +116,18 @@ const request = (method = "GET", body?: object) =>
       : {}),
   });
 
+const originalAdminEmail = process.env.MYEMAIL;
+afterEach(() => {
+  if (originalAdminEmail === undefined) delete process.env.MYEMAIL;
+  else process.env.MYEMAIL = originalAdminEmail;
+});
+
 beforeEach(() => {
+  process.env.MYEMAIL = "admin@example.test";
   jest.resetAllMocks();
   jest
     .mocked(getAuthSession)
     .mockResolvedValue({ user: { email: author.email }, expires: "2099-01-01" });
-  jest.mocked(requireAdmin).mockResolvedValue(null);
   db.$transaction.mockImplementation((arg) =>
     typeof arg === "function" ? arg(db) : Promise.all(arg)
   );
@@ -269,9 +278,7 @@ test("visitor GET and both tracking outcomes match their contracts", async () =>
 });
 
 test("unauthenticated users cannot create categories or tags", async () => {
-  jest
-    .mocked(requireAdmin)
-    .mockResolvedValue(NextResponse.json({ message: "로그인이 필요합니다." }, { status: 401 }));
+  jest.mocked(getAuthSession).mockResolvedValue(null);
   expect((await createCategory(request("POST", { slug: "notes", title: "Notes" }))).status).toBe(
     401
   );
@@ -379,7 +386,7 @@ test("a session without an email cannot remove the public-post filter", async ()
 
   expect(response.status).toBe(200);
   expect(db.post.findMany.mock.calls[0][0].where.AND).toContainEqual(publishedPostWhere);
-  expect(db.post.findMany.mock.calls[0][0].where.AND[0].isPublished).toBe(true);
+  expect(db.post.findMany.mock.calls[0][0].where.OR).toEqual([{ isPublished: true }]);
 });
 
 test("visitor tracking retries a transaction conflict and counts the visit", async () => {
@@ -636,7 +643,7 @@ test.each([
   ["태그 생성", () => createTag(request("POST", {}))],
   ["태그 삭제", () => deleteTag(request("DELETE"), tagParams)],
 ] as const)("%s: 관리자 인증 조회 예외를 처리한다", async (_name, handler) => {
-  jest.mocked(requireAdmin).mockRejectedValueOnce(new Error("private auth failure"));
+  jest.mocked(getAuthSession).mockRejectedValueOnce(new Error("private auth failure"));
   const log = jest.spyOn(console, "error").mockImplementation(() => {});
   try {
     const response = await handler();
@@ -815,4 +822,59 @@ test("분류를 유지하거나 해제할 때는 카테고리 조회가 필요 �
     expect(response.status).toBe(200);
   }
   expect(db.category.findUnique).not.toHaveBeenCalled();
+});
+
+test.each([null, author.email, "reader@example.test"])(
+  "API and server-rendered lists share visibility and filtering for %s",
+  async (email) => {
+    jest
+      .mocked(getAuthSession)
+      .mockResolvedValue(email ? { user: { email }, expires: "2099-01-01" } : null);
+    db.post.findMany.mockResolvedValue([fullPost]);
+    db.post.count.mockResolvedValue(1);
+    const response = await listPosts(
+      new NextRequest("http://localhost/api/posts?page=2&cat=notes&tags=React.TypeScript")
+    );
+    const rendered = await getPosts({ page: 2, cat: "notes", tags: ["React", "TypeScript"] });
+    expect(response.status).toBe(200);
+    expect(rendered?.count).toBe(1);
+    expect(db.post.findMany.mock.calls[0][0]).toEqual(db.post.findMany.mock.calls[1][0]);
+  }
+);
+
+test("server mutations require authentication even without an API handler", async () => {
+  const input = { title: "Title", desc: "Body" };
+  await expect(createServerPost(input)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  await expect(updateServerPost(post.slug, input)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  await expect(deleteServerPost(post.slug)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  expect(db.post.findUnique).not.toHaveBeenCalled();
+  expect(db.$transaction).not.toHaveBeenCalled();
+});
+
+test("server mutations reject another author before writing", async () => {
+  db.post.findUnique.mockResolvedValue(post);
+  await expect(
+    updateServerPost(post.slug, { title: "Title", desc: "Body" }, "other@example.test")
+  ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  await expect(deleteServerPost(post.slug, "other@example.test")).rejects.toMatchObject({
+    code: "FORBIDDEN",
+  });
+  expect(db.$transaction).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["카테고리 생성", () => createCategory(request("POST", {}))],
+  ["카테고리 삭제", () => deleteCategory(request("DELETE"))],
+  ["태그 생성", () => createTag(request("POST", {}))],
+  ["태그 삭제", () => deleteTag(request("DELETE"), { params: Promise.resolve({ id: "" }) })],
+] as const)("%s: 일반 사용자는 입력 검증 전에 거절한다", async (_name, handler) => {
+  jest
+    .mocked(getAuthSession)
+    .mockResolvedValue({ user: { email: "reader@example.test" }, expires: "2099-01-01" });
+  const response = await handler();
+  expect(response.status).toBe(403);
+  expect((await response.json()).code).toBe("FORBIDDEN");
+  expect(db.category.findUnique).not.toHaveBeenCalled();
+  expect(db.tag.findUnique).not.toHaveBeenCalled();
+  expect(db.$transaction).not.toHaveBeenCalled();
 });

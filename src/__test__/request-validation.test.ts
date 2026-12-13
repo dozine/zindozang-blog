@@ -1,8 +1,7 @@
 /** @jest-environment node */
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import prisma from "@/lib/db/prisma";
 import { getAuthSession } from "@/lib/services/authService";
-import { requireAdmin } from "@/lib/services/requireAdmin";
 import { POST as createPost } from "@/app/api/posts/route";
 import {
   GET as getPost,
@@ -17,7 +16,6 @@ import { createPostSchema, updatePostSchema } from "@/lib/zod/post";
 import { createTagSchema } from "@/lib/zod/tag";
 
 jest.mock("@/lib/services/authService", () => ({ getAuthSession: jest.fn() }));
-jest.mock("@/lib/services/requireAdmin", () => ({ requireAdmin: jest.fn() }));
 jest.mock("@/lib/db/prisma", () => ({
   __esModule: true,
   default: {
@@ -43,13 +41,19 @@ const request = (method: string, body: string) =>
   });
 const validPost = { slug: "hello", title: "제목", desc: "내용" };
 
+const originalAdminEmail = process.env.MYEMAIL;
+afterEach(() => {
+  if (originalAdminEmail === undefined) delete process.env.MYEMAIL;
+  else process.env.MYEMAIL = originalAdminEmail;
+});
+
 beforeEach(() => {
+  process.env.MYEMAIL = "admin@example.test";
   jest.resetAllMocks();
   jest.mocked(getAuthSession).mockResolvedValue({
     user: { email: "admin@example.test" },
     expires: "2099-01-01",
   });
-  jest.mocked(requireAdmin).mockResolvedValue(null);
 });
 
 const invalidCases: [string, () => Promise<Response>][] = [
@@ -122,9 +126,7 @@ test.each([
 
 test("authentication is checked before parsing invalid requests", async () => {
   jest.mocked(getAuthSession).mockResolvedValue(null);
-  jest
-    .mocked(requireAdmin)
-    .mockResolvedValue(NextResponse.json({ message: "로그인이 필요합니다." }, { status: 401 }));
+  jest.mocked(getAuthSession).mockResolvedValue(null);
   expect((await createPost(request("POST", "{"))).status).toBe(401);
   expect((await updatePost(request("PUT", "{"), params())).status).toBe(401);
   expect((await createCategory(request("POST", "{"))).status).toBe(401);
@@ -148,9 +150,7 @@ test.each(["", "?id=", "?id=%20%20"])(
 );
 
 test("checks authorization before validating the category id", async () => {
-  jest
-    .mocked(requireAdmin)
-    .mockResolvedValue(NextResponse.json({ message: "로그인이 필요합니다." }, { status: 401 }));
+  jest.mocked(getAuthSession).mockResolvedValue(null);
   const response = await deleteCategory(
     new NextRequest("http://localhost/api/categories", { method: "DELETE" })
   );
@@ -198,9 +198,7 @@ test.each(["", "   ", "undefined"])(
 
 test("checks authorization before validating post and tag deletion parameters", async () => {
   jest.mocked(getAuthSession).mockResolvedValue(null);
-  jest
-    .mocked(requireAdmin)
-    .mockResolvedValue(NextResponse.json({ message: "로그인이 필요합니다." }, { status: 401 }));
+  jest.mocked(getAuthSession).mockResolvedValue(null);
   expect(
     (await deletePost(request("DELETE", ""), { params: Promise.resolve({ slug: "" }) })).status
   ).toBe(401);
