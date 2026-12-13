@@ -6,6 +6,14 @@ import { GET as list, POST as save } from "@/app/api/drafts/route";
 import { GET as load, DELETE as remove } from "@/app/api/drafts/[id]/route";
 import { POST as publish } from "@/app/api/drafts/[id]/publish/route";
 
+import {
+  listDrafts,
+  getDraft,
+  saveDraft,
+  deleteDraft,
+  publishDraft,
+} from "@/server/drafts/draftService";
+
 jest.mock("@/lib/services/authService", () => ({ getAuthSession: jest.fn() }));
 jest.mock("@/lib/db/prisma", () => ({
   __esModule: true,
@@ -356,4 +364,42 @@ test("잘못된 경로 ID도 인증 확인을 우회하지 않는다", async () 
   const response = await load(req(), { params: Promise.resolve({ id: "undefined" }) });
   expect(response.status).toBe(401);
   expect(await response.json()).toMatchObject({ code: "UNAUTHORIZED" });
+});
+
+test("서버 서비스를 직접 호출해도 모든 초안 작업에 로그인이 필요하다", async () => {
+  const operations = [
+    () => listDrafts(),
+    () => getDraft(post.id),
+    () => saveDraft({ content }),
+    () => deleteDraft(post.id, { updatedAt: date.toISOString() }),
+    () => publishDraft(post.id, { title: "제목", desc: "본문", updatedAt: date.toISOString() }),
+  ];
+  for (const operation of operations) {
+    await expect(operation()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  }
+  expect(db.post.findMany).not.toHaveBeenCalled();
+  expect(db.post.findFirst).not.toHaveBeenCalled();
+  expect(db.$transaction).not.toHaveBeenCalled();
+});
+
+test("서버 서비스의 저장·발행 충돌은 태그를 변경하기 전에 거절된다", async () => {
+  db.post.updateMany.mockResolvedValue({ count: 0 });
+  await expect(
+    saveDraft({ id: post.id, updatedAt: date.toISOString(), content }, email)
+  ).rejects.toMatchObject({ code: "DRAFT_CONFLICT" });
+  await expect(
+    publishDraft(
+      post.id,
+      {
+        title: "제목",
+        desc: "본문",
+        slug: "title",
+        updatedAt: date.toISOString(),
+      },
+      email
+    )
+  ).rejects.toMatchObject({ code: "DRAFT_CONFLICT" });
+  expect(db.postTag.deleteMany).not.toHaveBeenCalled();
+  expect(db.postTag.create).not.toHaveBeenCalled();
+  expect(db.post.findUniqueOrThrow).not.toHaveBeenCalled();
 });
