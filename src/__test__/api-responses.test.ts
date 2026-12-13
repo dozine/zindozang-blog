@@ -20,6 +20,11 @@ import { GET as listTags, POST as createTag } from "@/app/api/tags/route";
 import { GET as readTag, DELETE as deleteTag } from "@/app/api/tags/[id]/route";
 import { GET as readVisitor, POST as trackVisitor } from "@/app/api/visitor/route";
 import { getPostData, getPosts } from "@/lib/data/post";
+import {
+  createPost as createServerPost,
+  updatePost as updateServerPost,
+  deletePost as deleteServerPost,
+} from "@/server/posts/postService";
 
 jest.mock("@/lib/services/authService", () => ({ getAuthSession: jest.fn() }));
 jest.mock("@/lib/services/requireAdmin", () => ({ requireAdmin: jest.fn() }));
@@ -379,7 +384,7 @@ test("a session without an email cannot remove the public-post filter", async ()
 
   expect(response.status).toBe(200);
   expect(db.post.findMany.mock.calls[0][0].where.AND).toContainEqual(publishedPostWhere);
-  expect(db.post.findMany.mock.calls[0][0].where.AND[0].isPublished).toBe(true);
+  expect(db.post.findMany.mock.calls[0][0].where.OR).toEqual([{ isPublished: true }]);
 });
 
 test("visitor tracking retries a transaction conflict and counts the visit", async () => {
@@ -815,4 +820,42 @@ test("분류를 유지하거나 해제할 때는 카테고리 조회가 필요 �
     expect(response.status).toBe(200);
   }
   expect(db.category.findUnique).not.toHaveBeenCalled();
+});
+
+test.each([null, author.email, "reader@example.test"])(
+  "API and server-rendered lists share visibility and filtering for %s",
+  async (email) => {
+    jest
+      .mocked(getAuthSession)
+      .mockResolvedValue(email ? { user: { email }, expires: "2099-01-01" } : null);
+    db.post.findMany.mockResolvedValue([fullPost]);
+    db.post.count.mockResolvedValue(1);
+    const response = await listPosts(
+      new NextRequest("http://localhost/api/posts?page=2&cat=notes&tags=React.TypeScript")
+    );
+    const rendered = await getPosts({ page: 2, cat: "notes", tags: ["React", "TypeScript"] });
+    expect(response.status).toBe(200);
+    expect(rendered?.count).toBe(1);
+    expect(db.post.findMany.mock.calls[0][0]).toEqual(db.post.findMany.mock.calls[1][0]);
+  }
+);
+
+test("server mutations require authentication even without an API handler", async () => {
+  const input = { title: "Title", desc: "Body" };
+  await expect(createServerPost(input)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  await expect(updateServerPost(post.slug, input)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  await expect(deleteServerPost(post.slug)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  expect(db.post.findUnique).not.toHaveBeenCalled();
+  expect(db.$transaction).not.toHaveBeenCalled();
+});
+
+test("server mutations reject another author before writing", async () => {
+  db.post.findUnique.mockResolvedValue(post);
+  await expect(
+    updateServerPost(post.slug, { title: "Title", desc: "Body" }, "other@example.test")
+  ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  await expect(deleteServerPost(post.slug, "other@example.test")).rejects.toMatchObject({
+    code: "FORBIDDEN",
+  });
+  expect(db.$transaction).not.toHaveBeenCalled();
 });
