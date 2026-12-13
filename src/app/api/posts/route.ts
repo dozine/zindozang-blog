@@ -1,3 +1,4 @@
+import { requireUser } from "@/server/auth";
 import { errorResponse } from "@/lib/api/errors";
 import { serverErrorResponse } from "@/lib/api/serverError";
 import { getAuthSession } from "@/lib/services/authService";
@@ -33,11 +34,11 @@ export const GET = async (req: NextRequest) => {
 
 export const POST = async (req: NextRequest) => {
   try {
-    const session = await getAuthSession();
-    if (!session?.user?.email) return errorResponse("UNAUTHORIZED");
+    const email = (await getAuthSession())?.user?.email;
+    requireUser(email);
     const validation = await parseApiRequest(req, createPostSchema);
     if (validation.success === false) return validation.response;
-    const post = await createPost(validation.data, session.user.email);
+    const post = await createPost(validation.data, email);
     return NextResponse.json(toPostResponse(post));
   } catch (error) {
     return serverErrorResponse(error, {

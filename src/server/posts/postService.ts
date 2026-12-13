@@ -1,3 +1,4 @@
+import { requireUser, isAdminEmail } from "@/server/auth";
 import { randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/db/prisma";
@@ -15,10 +16,6 @@ function formatPost(post: PostWithRelations): PostData {
   return { ...post, tags: post.tags.map(({ tag }) => tag) };
 }
 
-function requireUser(userEmail?: string | null): asserts userEmail is string {
-  if (!userEmail) throw new ServerError("UNAUTHORIZED");
-}
-
 export interface ListPostsInput {
   page: number;
   cat?: string;
@@ -31,7 +28,7 @@ export async function listPosts(
   userEmail?: string | null
 ) {
   const selectedTags = (Array.isArray(tags) ? tags : (tags?.split(".") ?? [])).filter(Boolean);
-  const isAdmin = Boolean(userEmail && process.env.MYEMAIL && userEmail === process.env.MYEMAIL);
+  const isAdmin = isAdminEmail(userEmail);
   const where: Prisma.PostWhereInput = {
     AND: [publishedPostWhere],
     ...(cat && { catSlug: cat }),

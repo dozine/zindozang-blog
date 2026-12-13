@@ -1,3 +1,4 @@
+import { requireUser } from "@/server/auth";
 import { randomUUID } from "crypto";
 import prisma from "@/lib/db/prisma";
 import { ServerError } from "@/server/errors";
@@ -16,10 +17,6 @@ function draftVersionWhere(updatedAt: string | null): Prisma.PostWhereInput {
   return updatedAt === null
     ? { OR: [{ updatedAt: null }, { updatedAt: { isSet: false } }] }
     : { updatedAt: new Date(updatedAt) };
-}
-
-function requireUser(email?: string | null): asserts email is string {
-  if (!email) throw new ServerError("UNAUTHORIZED");
 }
 
 export async function listDrafts(email?: string | null): Promise<PostWithTagRelations[]> {

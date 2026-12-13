@@ -1,0 +1,63 @@
+/** @jest-environment node */
+import prisma from "@/lib/db/prisma";
+import { createCategory, deleteCategory } from "@/server/categories/categoryService";
+import { createTag, deleteTag } from "@/server/tags/tagService";
+
+jest.mock("@/lib/db/prisma", () => ({
+  __esModule: true,
+  default: {
+    category: { findUnique: jest.fn(), create: jest.fn() },
+    tag: { findUnique: jest.fn(), create: jest.fn() },
+    post: { updateMany: jest.fn() },
+    postTag: { deleteMany: jest.fn() },
+    $transaction: jest.fn(),
+  },
+}));
+
+const originalAdminEmail = process.env.MYEMAIL;
+beforeEach(() => {
+  jest.resetAllMocks();
+  process.env.MYEMAIL = "admin@example.test";
+});
+afterEach(() => {
+  if (originalAdminEmail === undefined) delete process.env.MYEMAIL;
+  else process.env.MYEMAIL = originalAdminEmail;
+});
+
+const mutations = [
+  [
+    "카테고리 생성",
+    (email?: string | null) => createCategory({ slug: "notes", title: "Notes" }, email),
+  ],
+  ["카테고리 삭제", (email?: string | null) => deleteCategory("category-1", email)],
+  ["태그 생성", (email?: string | null) => createTag({ name: "React" }, email)],
+  ["태그 삭제", (email?: string | null) => deleteTag("tag-1", email)],
+] as const;
+
+function expectNoDatabaseAccess() {
+  expect(prisma.category.findUnique).not.toHaveBeenCalled();
+  expect(prisma.category.create).not.toHaveBeenCalled();
+  expect(prisma.tag.findUnique).not.toHaveBeenCalled();
+  expect(prisma.tag.create).not.toHaveBeenCalled();
+  expect(prisma.post.updateMany).not.toHaveBeenCalled();
+  expect(prisma.postTag.deleteMany).not.toHaveBeenCalled();
+  expect(prisma.$transaction).not.toHaveBeenCalled();
+}
+
+describe.each(mutations)("%s 서버 서비스 권한 검사", (_name, mutate) => {
+  test.each([undefined, null, ""])("로그인 정보 %s로 직접 호출하면 거절한다", async (email) => {
+    await expect(mutate(email)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    expectNoDatabaseAccess();
+  });
+
+  test("로그인했어도 관리자가 아니면 DB 접근 전에 거절한다", async () => {
+    await expect(mutate("reader@example.test")).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expectNoDatabaseAccess();
+  });
+
+  test("관리자 설정이 없으면 로그인한 사용자도 거절한다", async () => {
+    delete process.env.MYEMAIL;
+    await expect(mutate("admin@example.test")).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expectNoDatabaseAccess();
+  });
+});

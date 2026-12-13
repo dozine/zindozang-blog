@@ -1,6 +1,7 @@
 import { serverErrorResponse } from "@/lib/api/serverError";
 import { errorResponse } from "@/lib/api/errors";
-import { requireAdmin } from "@/lib/services/requireAdmin";
+import { requireAdmin } from "@/server/auth";
+import { getAuthSession } from "@/lib/services/authService";
 import { NextRequest, NextResponse } from "next/server";
 import {
   listCategories,
@@ -15,7 +16,6 @@ import { parseApiRequest } from "@/lib/zod/request";
 export const GET = async () => {
   try {
     const categories = await listCategories();
-
     return NextResponse.json(categories.map(toCategoryResponse), { status: 200 });
   } catch (err) {
     return serverErrorResponse(err, { context: "카테고리 조회 오류:" });
@@ -25,12 +25,12 @@ export const GET = async () => {
 // POST API 함수
 export const POST = async (req: NextRequest) => {
   try {
-    const denied = await requireAdmin();
-    if (denied) return denied;
+    const email = (await getAuthSession())?.user?.email;
+    requireAdmin(email);
 
     const validation = await parseApiRequest(req, createCategorySchema);
     if (validation.success === false) return validation.response;
-    const newCategory = await createCategory(validation.data);
+    const newCategory = await createCategory(validation.data, email);
 
     return NextResponse.json(
       { message: "카테고리 생성 완료", category: toCategoryResponse(newCategory) },
@@ -47,8 +47,8 @@ export const POST = async (req: NextRequest) => {
 // DELETE API 함수 - 카테고리 삭제 및 게시글 분류 해제
 export const DELETE = async (req: NextRequest) => {
   try {
-    const denied = await requireAdmin();
-    if (denied) return denied;
+    const email = (await getAuthSession())?.user?.email;
+    requireAdmin(email);
 
     const { searchParams } = new URL(req.url);
     const validation = deleteCategorySchema.safeParse({ id: searchParams.get("id") });
@@ -57,7 +57,7 @@ export const DELETE = async (req: NextRequest) => {
     }
     const { id } = validation.data;
 
-    const deleted = await deleteCategory(id);
+    const deleted = await deleteCategory(id, email);
 
     return NextResponse.json(
       { message: "카테고리 삭제 완료", deleted: toCategoryResponse(deleted) },

@@ -1,6 +1,7 @@
 import { errorResponse } from "@/lib/api/errors";
 import { serverErrorResponse } from "@/lib/api/serverError";
-import { requireAdmin } from "@/lib/services/requireAdmin";
+import { requireAdmin } from "@/server/auth";
+import { getAuthSession } from "@/lib/services/authService";
 import { listTags, createTag, DuplicateTagError } from "@/server/tags/tagService";
 import { toTagResponse, toTagWithPostCountResponse } from "@/lib/serializers/responses";
 import { createTagSchema } from "@/lib/zod/tag";
@@ -18,12 +19,12 @@ export async function GET(_req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const denied = await requireAdmin();
-    if (denied) return denied;
+    const email = (await getAuthSession())?.user?.email;
+    requireAdmin(email);
 
     const validation = await parseApiRequest(req, createTagSchema);
     if (validation.success === false) return validation.response;
-    const newTag = await createTag(validation.data);
+    const newTag = await createTag(validation.data, email);
 
     return NextResponse.json(toTagResponse(newTag), { status: 201 });
   } catch (error) {

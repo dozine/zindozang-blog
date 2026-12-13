@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/server/auth";
 import prisma from "@/lib/db/prisma";
 import { publishedPostWhere } from "@/lib/data/postStatus";
 import { ServerError } from "@/server/errors";
@@ -61,15 +62,16 @@ export async function getTag(id: string): Promise<TagWithPosts> {
   return tag;
 }
 
-/** 관리자 인증을 통과한 요청에서 호출한다. */
-export async function createTag({ name }: CreateTagRequest): Promise<Tag> {
+export async function createTag({ name }: CreateTagRequest, email?: string | null): Promise<Tag> {
+  requireAdmin(email);
   const existing = await prisma.tag.findUnique({ where: { name } });
   if (existing) throw new DuplicateTagError(existing);
   return prisma.tag.create({ data: { name } });
 }
 
-/** 게시글은 보존하고 태그 연결과 태그를 함께 삭제한다. 관리자 인증 후 호출한다. */
-export async function deleteTag(id: string): Promise<void> {
+/** 게시글은 보존하고 태그 연결과 태그를 함께 삭제한다. */
+export async function deleteTag(id: string, email?: string | null): Promise<void> {
+  requireAdmin(email);
   await prisma.$transaction(async (tx) => {
     await tx.postTag.deleteMany({
       where: { tagId: id },

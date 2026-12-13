@@ -1,3 +1,4 @@
+import { requireUser } from "@/server/auth";
 import { draftError } from "@/lib/api/draftError";
 import { errorResponse } from "@/lib/api/errors";
 import type { DraftIdRequest } from "@/types/api/draft";
@@ -11,7 +12,7 @@ import { toPostResponse } from "@/lib/serializers/responses";
 export async function POST(req: NextRequest, { params }: { params: Promise<DraftIdRequest> }) {
   try {
     const email = (await getAuthSession())?.user?.email;
-    if (!email) return errorResponse("UNAUTHORIZED");
+    requireUser(email);
     const parsed = await parseApiRequest(req, publishDraftSchema);
     if (!parsed.success) return parsed.response;
     const path = draftIdSchema.safeParse(await params);

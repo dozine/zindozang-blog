@@ -1,7 +1,8 @@
 import { errorResponse } from "@/lib/api/errors";
 import { serverErrorResponse } from "@/lib/api/serverError";
 import { tagByIdSchema } from "@/lib/zod/tag";
-import { requireAdmin } from "@/lib/services/requireAdmin";
+import { requireAdmin } from "@/server/auth";
+import { getAuthSession } from "@/lib/services/authService";
 import { getTag, deleteTag } from "@/server/tags/tagService";
 import { toTagDetailResponse } from "@/lib/serializers/responses";
 import type { TagByIdRequest } from "@/types/api/tag";
@@ -24,14 +25,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<TagByI
 // DELETE: 태그 삭제
 export async function DELETE(res: NextRequest, { params }: { params: Promise<TagByIdRequest> }) {
   try {
-    const denied = await requireAdmin();
-    if (denied) return denied;
+    const email = (await getAuthSession())?.user?.email;
+    requireAdmin(email);
 
     const { id } = await params;
     if (!tagByIdSchema.safeParse({ id }).success) {
       return errorResponse("INVALID_REQUEST", { message: "유효하지 않은 태그 ID입니다." });
     }
-    await deleteTag(id);
+    await deleteTag(id, email);
 
     return NextResponse.json({ message: "태그가 삭제되었습니다." }, { status: 200 });
   } catch (error) {

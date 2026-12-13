@@ -1,10 +1,9 @@
 /** @jest-environment node */
 import { publishedPostWhere } from "@/lib/data/postStatus";
 import { Prisma } from "@prisma/client";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import prisma from "@/lib/db/prisma";
 import { getAuthSession } from "@/lib/services/authService";
-import { requireAdmin } from "@/lib/services/requireAdmin";
 import { GET as listPosts, POST as createPost } from "@/app/api/posts/route";
 import {
   GET as readPost,
@@ -27,7 +26,6 @@ import {
 } from "@/server/posts/postService";
 
 jest.mock("@/lib/services/authService", () => ({ getAuthSession: jest.fn() }));
-jest.mock("@/lib/services/requireAdmin", () => ({ requireAdmin: jest.fn() }));
 jest.mock("@/lib/db/prisma", () => ({
   __esModule: true,
   default: {
@@ -118,12 +116,18 @@ const request = (method = "GET", body?: object) =>
       : {}),
   });
 
+const originalAdminEmail = process.env.MYEMAIL;
+afterEach(() => {
+  if (originalAdminEmail === undefined) delete process.env.MYEMAIL;
+  else process.env.MYEMAIL = originalAdminEmail;
+});
+
 beforeEach(() => {
+  process.env.MYEMAIL = "admin@example.test";
   jest.resetAllMocks();
   jest
     .mocked(getAuthSession)
     .mockResolvedValue({ user: { email: author.email }, expires: "2099-01-01" });
-  jest.mocked(requireAdmin).mockResolvedValue(null);
   db.$transaction.mockImplementation((arg) =>
     typeof arg === "function" ? arg(db) : Promise.all(arg)
   );
@@ -274,9 +278,7 @@ test("visitor GET and both tracking outcomes match their contracts", async () =>
 });
 
 test("unauthenticated users cannot create categories or tags", async () => {
-  jest
-    .mocked(requireAdmin)
-    .mockResolvedValue(NextResponse.json({ message: "로그인이 필요합니다." }, { status: 401 }));
+  jest.mocked(getAuthSession).mockResolvedValue(null);
   expect((await createCategory(request("POST", { slug: "notes", title: "Notes" }))).status).toBe(
     401
   );
@@ -641,7 +643,7 @@ test.each([
   ["태그 생성", () => createTag(request("POST", {}))],
   ["태그 삭제", () => deleteTag(request("DELETE"), tagParams)],
 ] as const)("%s: 관리자 인증 조회 예외를 처리한다", async (_name, handler) => {
-  jest.mocked(requireAdmin).mockRejectedValueOnce(new Error("private auth failure"));
+  jest.mocked(getAuthSession).mockRejectedValueOnce(new Error("private auth failure"));
   const log = jest.spyOn(console, "error").mockImplementation(() => {});
   try {
     const response = await handler();
@@ -857,5 +859,22 @@ test("server mutations reject another author before writing", async () => {
   await expect(deleteServerPost(post.slug, "other@example.test")).rejects.toMatchObject({
     code: "FORBIDDEN",
   });
+  expect(db.$transaction).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["카테고리 생성", () => createCategory(request("POST", {}))],
+  ["카테고리 삭제", () => deleteCategory(request("DELETE"))],
+  ["태그 생성", () => createTag(request("POST", {}))],
+  ["태그 삭제", () => deleteTag(request("DELETE"), { params: Promise.resolve({ id: "" }) })],
+] as const)("%s: 일반 사용자는 입력 검증 전에 거절한다", async (_name, handler) => {
+  jest
+    .mocked(getAuthSession)
+    .mockResolvedValue({ user: { email: "reader@example.test" }, expires: "2099-01-01" });
+  const response = await handler();
+  expect(response.status).toBe(403);
+  expect((await response.json()).code).toBe("FORBIDDEN");
+  expect(db.category.findUnique).not.toHaveBeenCalled();
+  expect(db.tag.findUnique).not.toHaveBeenCalled();
   expect(db.$transaction).not.toHaveBeenCalled();
 });

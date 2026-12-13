@@ -1,3 +1,4 @@
+import { isAdminEmail } from "@/server/auth";
 import { PrismaAdapter } from "@next-auth/prisma-adapter";
 import GithubProvider from "next-auth/providers/github";
 import GoogleProvider from "next-auth/providers/google";
@@ -5,10 +6,6 @@ import prisma from "../db/prisma";
 import { getServerSession } from "next-auth";
 import type { NextAuthOptions } from "next-auth";
 import type { Session } from "next-auth";
-
-function isAdminEmail(email: string | null | undefined): boolean {
-  return Boolean(email && process.env.MYEMAIL && email === process.env.MYEMAIL);
-}
 
 export const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(prisma),

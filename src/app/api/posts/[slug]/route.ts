@@ -1,3 +1,4 @@
+import { requireUser } from "@/server/auth";
 import { serverErrorResponse } from "@/lib/api/serverError";
 import { errorResponse } from "@/lib/api/errors";
 import { getAuthSession } from "@/lib/services/authService";
@@ -36,15 +37,13 @@ export const DELETE = async (
   { params }: { params: Promise<PostSlugRequest> }
 ) => {
   try {
-    const session = await getAuthSession();
-    if (!session?.user?.email) {
-      return errorResponse("UNAUTHORIZED");
-    }
+    const email = (await getAuthSession())?.user?.email;
+    requireUser(email);
     const { slug } = await params;
     if (!postSlugSchema.safeParse({ slug }).success) {
       return errorResponse("INVALID_REQUEST");
     }
-    await deletePost(slug, session.user.email);
+    await deletePost(slug, email);
     return new NextResponse(JSON.stringify({ message: "Post deleted" }), {
       status: 200,
       headers: { "Content-Type": "application/json" },
@@ -59,10 +58,8 @@ export const DELETE = async (
 
 export const PUT = async (req: NextRequest, { params }: { params: Promise<PostSlugRequest> }) => {
   try {
-    const session = await getAuthSession();
-    if (!session?.user?.email) {
-      return errorResponse("UNAUTHORIZED");
-    }
+    const email = (await getAuthSession())?.user?.email;
+    requireUser(email);
 
     const { slug } = await params;
     if (!postSlugSchema.safeParse({ slug }).success) {
@@ -71,7 +68,7 @@ export const PUT = async (req: NextRequest, { params }: { params: Promise<PostSl
 
     const validation = await parseApiRequest(req, updatePostSchema);
     if (validation.success === false) return validation.response;
-    const result = await updatePost(slug, validation.data, session.user.email);
+    const result = await updatePost(slug, validation.data, email);
 
     return new NextResponse(JSON.stringify(toPostResponse(result)), {
       status: 200,
