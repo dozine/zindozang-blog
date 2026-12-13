@@ -1,14 +1,10 @@
-import prisma from "@/lib/db/prisma";
+import { listCategories } from "@/server/categories/categoryService";
 import { toCategoryResponse } from "@/lib/serializers/responses";
 import type { CategoryResponse } from "@/types/api/category";
 
 export async function getAllCategories(): Promise<CategoryResponse[]> {
   try {
-    const categories = await prisma.category.findMany({
-      orderBy: {
-        title: "asc",
-      },
-    });
+    const categories = await listCategories();
 
     return categories.map(toCategoryResponse);
   } catch (error) {
