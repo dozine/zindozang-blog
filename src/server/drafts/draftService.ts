@@ -1,3 +1,17 @@
+import {
+  findDraftsByAuthor,
+  findDraftById,
+  findDraftForDeletion,
+  findDraftSlug,
+  insertDraft,
+  updateDraftVersion,
+  findSavedDraft,
+  deleteDraftTags,
+  removeDraftVersion,
+  publishDraftVersion,
+  findPublishedDraft,
+  replaceDraftTags,
+} from "./draftRepository";
 import { requireUser } from "@/server/auth";
 import { randomUUID } from "crypto";
 import prisma from "@/lib/db/prisma";
@@ -5,27 +19,10 @@ import { ServerError } from "@/server/errors";
 import { resolvePostSlug } from "@/lib/utils/slug";
 import type { SaveDraftRequest, DeleteDraftRequest, PublishDraftRequest } from "@/types/api/draft";
 import type { PostData, PostWithTagRelations } from "@/types/post";
-import { Prisma } from "@prisma/client";
-
-const draftInclude = { tags: { include: { tag: true } } } as const;
-async function replaceDraftTags(tx: Prisma.TransactionClient, postId: string, tagIds: string[]) {
-  await tx.postTag.deleteMany({ where: { postId } });
-  for (const tagId of new Set(tagIds)) await tx.postTag.create({ data: { postId, tagId } });
-}
-
-function draftVersionWhere(updatedAt: string | null): Prisma.PostWhereInput {
-  return updatedAt === null
-    ? { OR: [{ updatedAt: null }, { updatedAt: { isSet: false } }] }
-    : { updatedAt: new Date(updatedAt) };
-}
 
 export async function listDrafts(email?: string | null): Promise<PostWithTagRelations[]> {
   requireUser(email);
-  const posts = await prisma.post.findMany({
-    where: { userEmail: email, status: "DRAFT" },
-    orderBy: { updatedAt: "desc" },
-    include: draftInclude,
-  });
+  const posts = await findDraftsByAuthor(email);
   return posts;
 }
 
@@ -47,20 +44,10 @@ export async function saveDraft(
   const post = await prisma.$transaction(async (tx) => {
     let postId = id;
     if (postId) {
-      const claimed = await tx.post.updateMany({
-        where: {
-          id: postId,
-          userEmail: email,
-          status: "DRAFT",
-          ...draftVersionWhere(updatedAt ?? null),
-        },
-        data,
-      });
+      const claimed = await updateDraftVersion(tx, postId, email, updatedAt ?? null, data);
       if (claimed.count !== 1) throw new ServerError("DRAFT_CONFLICT");
     } else {
-      const created = await tx.post.create({
-        data: { ...data, userEmail: email, status: "DRAFT", slug: `draft-${randomUUID()}` },
-      });
+      const created = await insertDraft(tx, email, `draft-${randomUUID()}`, data);
       postId = created.id;
     }
     await replaceDraftTags(
@@ -68,17 +55,14 @@ export async function saveDraft(
       postId,
       content.tags.map((tag) => tag.id)
     );
-    return tx.post.findUniqueOrThrow({ where: { id: postId }, include: draftInclude });
+    return findSavedDraft(tx, postId);
   });
   return post;
 }
 
 export async function getDraft(id: string, email?: string | null): Promise<PostWithTagRelations> {
   requireUser(email);
-  const post = await prisma.post.findFirst({
-    where: { id, userEmail: email, status: "DRAFT" },
-    include: draftInclude,
-  });
+  const post = await findDraftById(id, email);
   if (!post) throw new ServerError("DRAFT_NOT_FOUND");
   return post;
 }
@@ -90,17 +74,10 @@ export async function deleteDraft(
 ): Promise<void> {
   requireUser(email);
   await prisma.$transaction(async (tx) => {
-    const draft = await tx.post.findFirst({ where: { id, userEmail: email, status: "DRAFT" } });
+    const draft = await findDraftForDeletion(tx, id, email);
     if (!draft) throw new ServerError("DRAFT_NOT_FOUND");
-    await tx.postTag.deleteMany({ where: { postId: id } });
-    const result = await tx.post.deleteMany({
-      where: {
-        id,
-        userEmail: email,
-        status: "DRAFT",
-        ...draftVersionWhere(input.updatedAt),
-      },
-    });
+    await deleteDraftTags(tx, id);
+    const result = await removeDraftVersion(tx, id, email, input.updatedAt);
     if (result.count !== 1) throw new ServerError("DRAFT_CONFLICT");
   });
 }
@@ -112,36 +89,22 @@ export async function publishDraft(
 ): Promise<PostData> {
   requireUser(email);
   const post = await prisma.$transaction(async (tx) => {
-    const previous =
-      body.slug === undefined
-        ? await tx.post.findFirst({
-            where: { id, userEmail: email, status: "DRAFT" },
-            select: { draftSlug: true },
-          })
-        : null;
+    const previous = body.slug === undefined ? await findDraftSlug(tx, id, email) : null;
     const slug =
       resolvePostSlug(body.title, body.slug ?? previous?.draftSlug) || `post-${randomUUID()}`;
-    const result = await tx.post.updateMany({
-      where: { id, userEmail: email, status: "DRAFT", ...draftVersionWhere(body.updatedAt) },
-      data: {
-        status: "PUBLISHED",
-        slug,
-        draftSlug: null,
-        createdAt: new Date(),
-        title: body.title,
-        desc: body.desc,
-        ...(body.fontFamily !== undefined ? { fontFamily: body.fontFamily } : {}),
-        img: Array.isArray(body.img) ? body.img : body.img ? [body.img] : [],
-        catSlug: body.catSlug || null,
-        isPublished: body.isPublished ?? false,
-      },
+    const result = await publishDraftVersion(tx, id, email, body.updatedAt, {
+      slug,
+      createdAt: new Date(),
+      title: body.title,
+      desc: body.desc,
+      ...(body.fontFamily !== undefined ? { fontFamily: body.fontFamily } : {}),
+      img: Array.isArray(body.img) ? body.img : body.img ? [body.img] : [],
+      catSlug: body.catSlug || null,
+      isPublished: body.isPublished ?? false,
     });
     if (result.count !== 1) throw new ServerError("DRAFT_CONFLICT");
     await replaceDraftTags(tx, id, body.tags ?? []);
-    return tx.post.findUniqueOrThrow({
-      where: { id },
-      include: { user: true, tags: { include: { tag: true } } },
-    });
+    return findPublishedDraft(tx, id);
   });
   return { ...post, tags: post.tags.map((relation) => relation.tag) };
 }
