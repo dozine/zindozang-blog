@@ -5,8 +5,11 @@ export function findAllCategories(): Promise<Category[]> {
   return prisma.category.findMany({ orderBy: { title: "asc" } });
 }
 
-export function findCategoryBySlug(slug: string): Promise<Category | null> {
-  return prisma.category.findUnique({ where: { slug } });
+export function findCategoryBySlug(
+  slug: string,
+  db: Prisma.TransactionClient = prisma
+): Promise<Category | null> {
+  return db.category.findUnique({ where: { slug } });
 }
 
 export function findCategoryById(id: string): Promise<Category | null> {
