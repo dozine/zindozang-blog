@@ -1,12 +1,10 @@
 import { errorResponse } from "@/lib/api/errors";
-import { publishedPostWhere } from "@/lib/data/postStatus";
+import { serverErrorResponse } from "@/lib/api/serverError";
 import { tagByIdSchema } from "@/lib/zod/tag";
 import { requireAdmin } from "@/lib/services/requireAdmin";
-import prisma from "@/lib/db/prisma";
+import { getTag, deleteTag } from "@/server/tags/tagService";
 import { toTagDetailResponse } from "@/lib/serializers/responses";
-import type { TagWithPosts } from "@/types/tag";
 import type { TagByIdRequest } from "@/types/api/tag";
-import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<TagByIdRequest> }) {
@@ -15,31 +13,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<TagByI
     return errorResponse("INVALID_REQUEST", { message: "유효하지 않은 태그 ID입니다." });
   }
   try {
-    const tag: TagWithPosts | null = await prisma.tag.findUnique({
-      where: { id },
-      include: {
-        posts: {
-          where: {
-            post: {
-              isPublished: true,
-              AND: [publishedPostWhere],
-            },
-          },
-          include: {
-            post: true,
-          },
-        },
-      },
-    });
-
-    if (!tag) {
-      return errorResponse("TAG_NOT_FOUND");
-    }
+    const tag = await getTag(id);
 
     return NextResponse.json(toTagDetailResponse(tag), { status: 200 });
   } catch (error) {
-    console.error("태그 조회 중 오류 발생:", error);
-    return errorResponse("INTERNAL_SERVER_ERROR");
+    return serverErrorResponse(error, { context: "태그 조회 중 오류 발생:" });
   }
 }
 
@@ -53,24 +31,13 @@ export async function DELETE(res: NextRequest, { params }: { params: Promise<Tag
     if (!tagByIdSchema.safeParse({ id }).success) {
       return errorResponse("INVALID_REQUEST", { message: "유효하지 않은 태그 ID입니다." });
     }
-    await prisma.$transaction(async (tx) => {
-      await tx.postTag.deleteMany({
-        where: { tagId: id },
-      });
-
-      await tx.tag.delete({
-        where: { id },
-      });
-    });
+    await deleteTag(id);
 
     return NextResponse.json({ message: "태그가 삭제되었습니다." }, { status: 200 });
   } catch (error) {
-    console.error("태그 삭제 중 오류 발생:", error);
-    if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (error.code === "P2025") {
-        return errorResponse("TAG_NOT_FOUND");
-      }
-    }
-    return errorResponse("INTERNAL_SERVER_ERROR");
+    return serverErrorResponse(error, {
+      context: "태그 삭제 중 오류 발생:",
+      prismaErrors: { P2025: "TAG_NOT_FOUND" },
+    });
   }
 }

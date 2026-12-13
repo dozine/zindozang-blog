@@ -1,36 +1,18 @@
 import { errorResponse } from "@/lib/api/errors";
-import { publishedPostWhere } from "@/lib/data/postStatus";
+import { serverErrorResponse } from "@/lib/api/serverError";
 import { requireAdmin } from "@/lib/services/requireAdmin";
-import prisma from "@/lib/db/prisma";
+import { listTags, createTag, DuplicateTagError } from "@/server/tags/tagService";
 import { toTagResponse, toTagWithPostCountResponse } from "@/lib/serializers/responses";
-import type { TagWithPostCount } from "@/types/tag";
 import { createTagSchema } from "@/lib/zod/tag";
 import { parseApiRequest } from "@/lib/zod/request";
-import { Prisma, Tag } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(req: NextRequest) {
+export async function GET(_req: NextRequest) {
   try {
-    const tags: TagWithPostCount[] = await prisma.tag.findMany({
-      include: {
-        _count: {
-          select: {
-            posts: {
-              where: {
-                post: {
-                  isPublished: true,
-                  AND: [publishedPostWhere],
-                },
-              },
-            },
-          },
-        },
-      },
-    });
+    const tags = await listTags();
     return NextResponse.json(tags.map(toTagWithPostCountResponse), { status: 200 });
   } catch (error) {
-    console.error("태그 조회 중 오류 발생", error);
-    return errorResponse("INTERNAL_SERVER_ERROR");
+    return serverErrorResponse(error, { context: "태그 조회 중 오류 발생:" });
   }
 }
 
@@ -41,30 +23,18 @@ export async function POST(req: NextRequest) {
 
     const validation = await parseApiRequest(req, createTagSchema);
     if (validation.success === false) return validation.response;
-    const { name } = validation.data;
-
-    const existingTag: Tag | null = await prisma.tag.findUnique({
-      where: { name },
-    });
-
-    if (existingTag) {
-      return errorResponse("TAG_ALREADY_EXISTS", {
-        data: { existingTag: toTagResponse(existingTag) },
-      });
-    }
-
-    const newTag = await prisma.tag.create({
-      data: { name },
-    });
+    const newTag = await createTag(validation.data);
 
     return NextResponse.json(toTagResponse(newTag), { status: 201 });
   } catch (error) {
-    console.error("태그 생성 중 오류 발생:", error);
-    if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (error.code === "P2002") {
-        return errorResponse("TAG_ALREADY_EXISTS");
-      }
+    if (error instanceof DuplicateTagError) {
+      return errorResponse("TAG_ALREADY_EXISTS", {
+        data: { existingTag: toTagResponse(error.existingTag) },
+      });
     }
-    return errorResponse("INTERNAL_SERVER_ERROR");
+    return serverErrorResponse(error, {
+      context: "태그 생성 중 오류 발생:",
+      prismaErrors: { P2002: "TAG_ALREADY_EXISTS" },
+    });
   }
 }
