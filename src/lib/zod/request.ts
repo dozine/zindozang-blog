@@ -1,4 +1,4 @@
-import { errorResponse } from "@/lib/api/errors";
+import { errorResponse } from "@/server/errors/errorResponse";
 import type { NextResponse } from "next/server";
 import type { z } from "zod";
 import { parseJson } from "./parse";

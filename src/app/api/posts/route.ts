@@ -1,6 +1,6 @@
 import { requireUser } from "@/server/auth";
-import { errorResponse } from "@/lib/api/errors";
-import { serverErrorResponse } from "@/lib/api/serverError";
+import { errorResponse } from "@/server/errors/errorResponse";
+import { serverErrorResponse } from "@/server/errors/serverErrorResponse";
 import { getAuthSession } from "@/lib/services/authService";
 import { toPostResponse } from "@/lib/serializers/responses";
 import { createPostSchema, postListQuerySchema } from "@/lib/zod/post";

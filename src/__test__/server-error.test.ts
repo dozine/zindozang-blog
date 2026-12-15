@@ -1,7 +1,8 @@
 /** @jest-environment node */
 import { Prisma } from "@prisma/client";
-import { ServerError, serverErrorResponse } from "@/lib/api/serverError";
-import { draftError } from "@/lib/api/draftError";
+import { ServerError } from "@/server/errors/serverError";
+import { serverErrorResponse } from "@/server/errors/serverErrorResponse";
+import { draftErrorResponse } from "@/server/errors/draftErrorResponse";
 
 function prismaError(code: string) {
   return new Prisma.PrismaClientKnownRequestError("private database detail", {
@@ -28,7 +29,7 @@ test.each([
   ["P2002", "POST_ALREADY_EXISTS"],
   ["P2034", "DRAFT_CONFLICT"],
 ])("초안의 DB 오류 매핑을 유지한다: %s", async (dbCode, code) => {
-  const response = draftError(prismaError(dbCode));
+  const response = draftErrorResponse(prismaError(dbCode));
   expect(response.status).toBe(409);
   expect(await response.json()).toMatchObject({ code });
 });

@@ -15,7 +15,7 @@ import {
 import { requireUser } from "@/server/auth";
 import { randomUUID } from "crypto";
 import prisma from "@/lib/db/prisma";
-import { ServerError } from "@/server/errors";
+import { ServerError } from "@/server/errors/serverError";
 import { resolvePostSlug } from "@/lib/utils/slug";
 import type { SaveDraftRequest, DeleteDraftRequest, PublishDraftRequest } from "@/types/api/draft";
 import type { PostData, PostWithTagRelations } from "@/types/post";

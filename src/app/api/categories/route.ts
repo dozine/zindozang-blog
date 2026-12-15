@@ -1,5 +1,5 @@
-import { serverErrorResponse } from "@/lib/api/serverError";
-import { errorResponse } from "@/lib/api/errors";
+import { serverErrorResponse } from "@/server/errors/serverErrorResponse";
+import { errorResponse } from "@/server/errors/errorResponse";
 import { requireAdmin } from "@/server/auth";
 import { getAuthSession } from "@/lib/services/authService";
 import { NextRequest, NextResponse } from "next/server";

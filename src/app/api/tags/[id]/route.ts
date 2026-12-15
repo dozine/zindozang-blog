@@ -1,5 +1,5 @@
-import { errorResponse } from "@/lib/api/errors";
-import { serverErrorResponse } from "@/lib/api/serverError";
+import { errorResponse } from "@/server/errors/errorResponse";
+import { serverErrorResponse } from "@/server/errors/serverErrorResponse";
 import { tagByIdSchema } from "@/lib/zod/tag";
 import { requireAdmin } from "@/server/auth";
 import { getAuthSession } from "@/lib/services/authService";

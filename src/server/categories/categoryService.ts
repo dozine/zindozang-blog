@@ -1,6 +1,6 @@
 import { requireAdmin } from "@/server/auth";
 import prisma from "@/lib/db/prisma";
-import { ServerError } from "@/server/errors";
+import { ServerError } from "@/server/errors/serverError";
 import type { CreateCategoryRequest } from "@/types/api/category";
 import type { Category } from "@prisma/client";
 import {

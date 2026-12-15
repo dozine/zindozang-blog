@@ -1,6 +1,6 @@
-import { errorResponse } from "@/lib/api/errors";
+import { errorResponse } from "@/server/errors/errorResponse";
 import { getVisitorStats, trackVisitor } from "@/server/visitors/visitorService";
-import { serverErrorResponse } from "@/lib/api/serverError";
+import { serverErrorResponse } from "@/server/errors/serverErrorResponse";
 import { NextRequest, NextResponse } from "next/server";
 import type { GetVisitorStatsResponse, TrackVisitorResponse } from "@/types/api/visitor";
 

@@ -1,9 +1,8 @@
 import { Prisma } from "@prisma/client";
-import { errorResponse, type ApiErrorCode } from "./errors";
+import { errorResponse } from "./errorResponse";
+import type { ApiErrorCode } from "@/lib/errors/definitions";
 
-import { ServerError } from "@/server/errors";
-
-export { ServerError } from "@/server/errors";
+import { ServerError } from "./serverError";
 
 /** DB 오류의 의미는 도메인에서 지정하고, 응답 변환과 예상 밖 오류 처리는 공유한다. */
 export function serverErrorResponse(
