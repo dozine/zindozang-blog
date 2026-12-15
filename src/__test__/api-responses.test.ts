@@ -3,7 +3,7 @@ import { publishedPostWhere } from "@/lib/data/postStatus";
 import { Prisma } from "@prisma/client";
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db/prisma";
-import { getAuthSession } from "@/lib/services/authService";
+import { getAuthSession } from "@/server/auth/session";
 import { GET as listPosts, POST as createPost } from "@/app/api/posts/route";
 import {
   GET as readPost,
@@ -25,7 +25,7 @@ import {
   deletePost as deleteServerPost,
 } from "@/server/posts/postService";
 
-jest.mock("@/lib/services/authService", () => ({ getAuthSession: jest.fn() }));
+jest.mock("@/server/auth/session", () => ({ getAuthSession: jest.fn() }));
 jest.mock("@/lib/db/prisma", () => ({
   __esModule: true,
   default: {

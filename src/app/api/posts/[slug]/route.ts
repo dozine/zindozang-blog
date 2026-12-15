@@ -1,7 +1,7 @@
 import { requireUser } from "@/server/auth";
 import { serverErrorResponse } from "@/server/errors/serverErrorResponse";
 import { errorResponse } from "@/server/errors/errorResponse";
-import { getAuthSession } from "@/lib/services/authService";
+import { getAuthSession } from "@/server/auth/session";
 import { getPost, updatePost, deletePost } from "@/server/posts/postService";
 import { toPostResponse } from "@/lib/serializers/responses";
 import { postSlugSchema, updatePostSchema } from "@/lib/zod/post";

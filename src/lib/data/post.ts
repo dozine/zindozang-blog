@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { getAuthSession } from "@/lib/services/authService";
+import { getAuthSession } from "@/server/auth/session";
 import { toPostView } from "@/lib/serializers/responses";
 import { postSlugSchema } from "@/lib/zod/post";
 import { getPost, listPosts, type ListPostsInput } from "@/server/posts/postService";

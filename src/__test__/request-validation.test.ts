@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db/prisma";
-import { getAuthSession } from "@/lib/services/authService";
+import { getAuthSession } from "@/server/auth/session";
 import { POST as createPost } from "@/app/api/posts/route";
 import {
   GET as getPost,
@@ -15,7 +15,7 @@ import { createCategorySchema } from "@/lib/zod/category";
 import { createPostSchema, updatePostSchema } from "@/lib/zod/post";
 import { createTagSchema } from "@/lib/zod/tag";
 
-jest.mock("@/lib/services/authService", () => ({ getAuthSession: jest.fn() }));
+jest.mock("@/server/auth/session", () => ({ getAuthSession: jest.fn() }));
 jest.mock("@/lib/db/prisma", () => ({
   __esModule: true,
   default: {

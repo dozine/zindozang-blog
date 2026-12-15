@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { Prisma } from "@prisma/client";
-import { getAdminEmail } from "@/lib/services/adminSession";
+import { getAdminEmail } from "@/server/auth/adminSession";
 import prisma from "@/lib/db/prisma";
 import { publishedPostWhere } from "@/lib/data/postStatus";
 import AdminDashboard from "../AdminDashboard";

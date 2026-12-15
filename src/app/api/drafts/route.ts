@@ -2,7 +2,7 @@ import { requireUser } from "@/server/auth";
 import { draftErrorResponse } from "@/server/errors/draftErrorResponse";
 import { toDraftResponse } from "@/lib/serializers/responses";
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthSession } from "@/lib/services/authService";
+import { getAuthSession } from "@/server/auth/session";
 import { parseApiRequest } from "@/lib/zod/request";
 import { saveDraftSchema } from "@/lib/zod/draft";
 import { listDrafts, saveDraft } from "@/server/drafts/draftService";

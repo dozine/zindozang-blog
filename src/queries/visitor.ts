@@ -1,7 +1,7 @@
 "use client";
 
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { visitorService } from "@/lib/services/visitorService";
+import { visitorApi } from "@/lib/api/visitorApi";
 import type { VisitorStats } from "@/types/visitor";
 
 export const visitorQueryKeys = { stats: ["visitor", "stats"] as const };
@@ -13,7 +13,7 @@ function trackOnce(client: QueryClient): Promise<VisitorStats> {
   const pending = pendingTracking.get(client);
   if (pending) return pending;
 
-  const request = visitorService.trackVisitor().then(({ todayVisitors, totalVisitors }) => ({
+  const request = visitorApi.trackVisitor().then(({ todayVisitors, totalVisitors }) => ({
     todayVisitors,
     totalVisitors,
   }));
@@ -37,7 +37,7 @@ export function useTrackVisitor() {
 export function useVisitorStats(enabled: boolean) {
   return useQuery({
     queryKey: visitorQueryKeys.stats,
-    queryFn: visitorService.getStats,
+    queryFn: visitorApi.getStats,
     enabled,
     retry: false,
   });

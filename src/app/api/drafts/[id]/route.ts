@@ -6,7 +6,7 @@ import type { DraftIdRequest } from "@/types/api/draft";
 import { parseApiRequest } from "@/lib/zod/request";
 import { deleteDraftSchema, draftIdSchema } from "@/lib/zod/draft";
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthSession } from "@/lib/services/authService";
+import { getAuthSession } from "@/server/auth/session";
 import { getDraft, deleteDraft } from "@/server/drafts/draftService";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<DraftIdRequest> }) {

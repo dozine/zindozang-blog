@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { addCategory, deleteCategory, fetchCategories } from "@/lib/services/categoryService";
+import { addCategory, deleteCategory, fetchCategories } from "@/lib/api/categoryApi";
 import type { CategoryData } from "@/types/category";
 import { postQueryKeys } from "./post";
 

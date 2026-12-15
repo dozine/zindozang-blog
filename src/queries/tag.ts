@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createTag, deleteTag, fetchAvailableTags } from "@/lib/services/tagService";
+import { createTag, deleteTag, fetchAvailableTags } from "@/lib/api/tagApi";
 import type { TagListResponse } from "@/types/api/tag";
 import { postQueryKeys } from "./post";
 

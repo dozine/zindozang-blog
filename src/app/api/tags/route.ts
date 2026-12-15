@@ -1,7 +1,7 @@
 import { errorResponse } from "@/server/errors/errorResponse";
 import { serverErrorResponse } from "@/server/errors/serverErrorResponse";
 import { requireAdmin } from "@/server/auth";
-import { getAuthSession } from "@/lib/services/authService";
+import { getAuthSession } from "@/server/auth/session";
 import { listTags, createTag, DuplicateTagError } from "@/server/tags/tagService";
 import { toTagResponse, toTagWithPostCountResponse } from "@/lib/serializers/responses";
 import { createTagSchema } from "@/lib/zod/tag";

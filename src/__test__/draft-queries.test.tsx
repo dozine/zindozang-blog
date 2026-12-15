@@ -15,7 +15,7 @@ import {
   saveDraft,
   deleteDraft,
   publishDraft,
-} from "@/lib/services/draftService";
+} from "@/lib/api/draftApi";
 import { postQueryKeys } from "@/queries/post";
 import { tagQueryKeys } from "@/queries/tag";
 import type { CreatePostResponse } from "@/types/api/post";
@@ -23,7 +23,7 @@ import type { CreatePostResponse } from "@/types/api/post";
 jest.mock("next-auth/react", () => ({
   useSession: () => ({ status: "authenticated", data: { user: { email: "me@example.test" } } }),
 }));
-jest.mock("@/lib/services/draftService", () => ({
+jest.mock("@/lib/api/draftApi", () => ({
   listDrafts: jest.fn(),
   loadDraft: jest.fn(),
   saveDraft: jest.fn(),
