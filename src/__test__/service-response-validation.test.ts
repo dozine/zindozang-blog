@@ -1,7 +1,7 @@
-import { fetchCategories, addCategory, deleteCategory } from "@/lib/services/categoryService";
-import { fetchAvailableTags, createTag, deleteTag } from "@/lib/services/tagService";
-import { createPost, fetchPostBySlug, updatePost, deletePost } from "@/lib/services/postService";
-import { visitorService } from "@/lib/services/visitorService";
+import { fetchCategories, addCategory, deleteCategory } from "@/lib/api/categoryApi";
+import { fetchAvailableTags, createTag, deleteTag } from "@/lib/api/tagApi";
+import { createPost, fetchPostBySlug, updatePost, deletePost } from "@/lib/api/postApi";
+import { visitorApi } from "@/lib/api/visitorApi";
 
 const mockFetch = jest.fn();
 const originalFetch = global.fetch;
@@ -92,13 +92,11 @@ test("이미 완료된 게시글 수정은 응답 본문 없이도 성공으로 
 
 test("방문자 통계와 방문 기록의 응답을 각각 검증한다", async () => {
   mockFetch.mockResolvedValueOnce(jsonResponse({ todayVisitors: 1, totalVisitors: 2 }));
-  await expect(visitorService.getStats()).resolves.toEqual({ todayVisitors: 1, totalVisitors: 2 });
+  await expect(visitorApi.getStats()).resolves.toEqual({ todayVisitors: 1, totalVisitors: 2 });
   mockFetch.mockResolvedValueOnce(
     jsonResponse({ todayVisitors: 1, totalVisitors: 2, counted: "true" })
   );
-  await expect(visitorService.trackVisitor()).rejects.toThrow(
-    "서버 응답 형식이 올바르지 않습니다."
-  );
+  await expect(visitorApi.trackVisitor()).rejects.toThrow("서버 응답 형식이 올바르지 않습니다.");
 });
 
 test("오류 응답 형식이 잘못되어도 요청별 기본 오류를 표시한다", async () => {

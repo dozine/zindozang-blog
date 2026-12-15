@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createPost, deletePost, fetchPostBySlug, updatePost } from "@/lib/services/postService";
+import { createPost, deletePost, fetchPostBySlug, updatePost } from "@/lib/api/postApi";
 import type { UpdatePostRequest } from "@/types/api/post";
 
 export const postQueryKeys = {

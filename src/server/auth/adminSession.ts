@@ -1,6 +1,6 @@
 import { isAdminEmail } from "@/server/auth";
 import { notFound, redirect } from "next/navigation";
-import { getAuthSession } from "./authService";
+import { getAuthSession } from "./session";
 
 export async function getAdminEmail(): Promise<string> {
   const session = await getAuthSession();

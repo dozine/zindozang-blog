@@ -1,8 +1,8 @@
 import { requireUser } from "@/server/auth";
-import { draftError } from "@/lib/api/draftError";
+import { draftErrorResponse } from "@/server/errors/draftErrorResponse";
 import { toDraftResponse } from "@/lib/serializers/responses";
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthSession } from "@/lib/services/authService";
+import { getAuthSession } from "@/server/auth/session";
 import { parseApiRequest } from "@/lib/zod/request";
 import { saveDraftSchema } from "@/lib/zod/draft";
 import { listDrafts, saveDraft } from "@/server/drafts/draftService";
@@ -16,7 +16,7 @@ export async function GET() {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {
-    return draftError(error);
+    return draftErrorResponse(error);
   }
 }
 export async function POST(req: NextRequest) {
@@ -30,6 +30,6 @@ export async function POST(req: NextRequest) {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {
-    return draftError(error);
+    return draftErrorResponse(error);
   }
 }

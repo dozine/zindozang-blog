@@ -2,11 +2,11 @@ import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import DeleteTagModal from "@/components/modal/tagModal/DeleteTagModal";
-import { deleteTag } from "@/lib/services/tagService";
+import { deleteTag } from "@/lib/api/tagApi";
 import { tagQueryKeys } from "@/queries/tag";
 import { postQueryKeys } from "@/queries/post";
 
-jest.mock("@/lib/services/tagService", () => ({ deleteTag: jest.fn() }));
+jest.mock("@/lib/api/tagApi", () => ({ deleteTag: jest.fn() }));
 
 function setup() {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });

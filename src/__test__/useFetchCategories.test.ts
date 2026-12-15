@@ -2,9 +2,9 @@ import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { useCategoriesQuery } from "@/queries/category";
-import { fetchCategories } from "@/lib/services/categoryService";
+import { fetchCategories } from "@/lib/api/categoryApi";
 
-jest.mock("@/lib/services/categoryService", () => ({
+jest.mock("@/lib/api/categoryApi", () => ({
   fetchCategories: jest.fn(),
 }));
 

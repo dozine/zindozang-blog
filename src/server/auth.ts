@@ -1,4 +1,4 @@
-import { ServerError } from "@/server/errors";
+import { ServerError } from "@/server/errors/serverError";
 
 export function isAdminEmail(email?: string | null): boolean {
   return Boolean(email && process.env.MYEMAIL && email === process.env.MYEMAIL);

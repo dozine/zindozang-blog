@@ -2,13 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
-import {
-  deleteDraft,
-  listDrafts,
-  loadDraft,
-  publishDraft,
-  saveDraft,
-} from "@/lib/services/draftService";
+import { deleteDraft, listDrafts, loadDraft, publishDraft, saveDraft } from "@/lib/api/draftApi";
 import type {
   DraftListResponse,
   DeleteDraftInput,

@@ -14,3 +14,5 @@ export const API_ERRORS = {
 } as const;
 
 export type ApiErrorCode = keyof typeof API_ERRORS;
+
+export type ApiErrorResponse = { code: ApiErrorCode; message: string; data?: unknown };

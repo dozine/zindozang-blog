@@ -44,7 +44,7 @@ jest.mock("next/navigation", () => ({
     ),
 }));
 jest.mock("next-auth/react", () => ({ useSession: () => ({ status: mockSessionStatus }) }));
-jest.mock("@/lib/services/draftService", () => ({
+jest.mock("@/lib/api/draftApi", () => ({
   publishDraft: (...args: unknown[]) => mockPublishDraft(...args),
   loadDraft: (...args: unknown[]) => mockLoadDraft(...args),
   saveDraft: (...args: unknown[]) => mockSaveDraft(...args),

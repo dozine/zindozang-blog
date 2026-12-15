@@ -1,6 +1,6 @@
 import Link from "next/link";
 import prisma from "@/lib/db/prisma";
-import { getAdminEmail } from "@/lib/services/adminSession";
+import { getAdminEmail } from "@/server/auth/adminSession";
 import { publishedPostWhere } from "@/lib/data/postStatus";
 import styles from "../admin.module.css";
 import { DIRECT_SOURCE } from "@/lib/utils/visitorAttribution";

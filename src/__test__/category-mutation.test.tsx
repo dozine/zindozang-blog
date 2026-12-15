@@ -3,9 +3,9 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useAddCategoryModal } from "@/hooks/category/useAddCategoryModal";
 import { categoryQueryKeys } from "@/queries/category";
-import { addCategory } from "@/lib/services/categoryService";
+import { addCategory } from "@/lib/api/categoryApi";
 
-jest.mock("@/lib/services/categoryService", () => ({ addCategory: jest.fn() }));
+jest.mock("@/lib/api/categoryApi", () => ({ addCategory: jest.fn() }));
 
 function setup() {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });

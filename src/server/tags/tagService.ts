@@ -8,7 +8,7 @@ import {
 } from "./tagRepository";
 import { requireAdmin } from "@/server/auth";
 import prisma from "@/lib/db/prisma";
-import { ServerError } from "@/server/errors";
+import { ServerError } from "@/server/errors/serverError";
 import type { CreateTagRequest } from "@/types/api/tag";
 import type { TagWithPostCount, TagWithPosts } from "@/types/tag";
 import type { Tag } from "@prisma/client";

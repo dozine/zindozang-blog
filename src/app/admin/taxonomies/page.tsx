@@ -1,5 +1,5 @@
 import prisma from "@/lib/db/prisma";
-import { getAdminEmail } from "@/lib/services/adminSession";
+import { getAdminEmail } from "@/server/auth/adminSession";
 import AdminDashboard from "../AdminDashboard";
 
 export default async function TaxonomiesPage() {

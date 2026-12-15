@@ -5,7 +5,7 @@ const {
 import StatsPage from "@/app/admin/stats/page";
 import prisma from "@/lib/db/prisma";
 
-jest.mock("@/lib/services/adminSession", () => ({
+jest.mock("@/server/auth/adminSession", () => ({
   getAdminEmail: async () => "admin@example.test",
 }));
 jest.mock("@/lib/db/prisma", () => ({

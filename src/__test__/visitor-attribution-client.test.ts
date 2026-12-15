@@ -1,4 +1,4 @@
-import { visitorService } from "@/lib/services/visitorService";
+import { visitorApi } from "@/lib/api/visitorApi";
 
 const originalFetch = global.fetch;
 beforeEach(() => {
@@ -20,7 +20,7 @@ afterEach(() => {
   Object.defineProperty(document, "referrer", { configurable: true, value: "" });
 });
 test("API 요청의 Referer 대신 문서의 외부 출처와 현재 페이지 경로를 전송한다", async () => {
-  await visitorService.trackVisitor();
+  await visitorApi.trackVisitor();
   expect(fetch).toHaveBeenCalledWith(
     "/api/visitor",
     expect.objectContaining({

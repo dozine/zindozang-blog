@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db/prisma";
-import { getAuthSession } from "@/lib/services/authService";
+import { getAuthSession } from "@/server/auth/session";
 import { GET as list, POST as save } from "@/app/api/drafts/route";
 import { GET as load, DELETE as remove } from "@/app/api/drafts/[id]/route";
 import { POST as publish } from "@/app/api/drafts/[id]/publish/route";
@@ -14,7 +14,7 @@ import {
   publishDraft,
 } from "@/server/drafts/draftService";
 
-jest.mock("@/lib/services/authService", () => ({ getAuthSession: jest.fn() }));
+jest.mock("@/server/auth/session", () => ({ getAuthSession: jest.fn() }));
 jest.mock("@/lib/db/prisma", () => ({
   __esModule: true,
   default: {

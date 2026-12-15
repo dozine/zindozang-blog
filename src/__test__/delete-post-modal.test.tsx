@@ -5,10 +5,10 @@ import PostDeleteModal from "@/components/modal/postModal/PostDeleteModal";
 import { usePostActions } from "@/hooks/post/usePostAction";
 import { postQueryKeys } from "@/queries/post";
 import { tagQueryKeys } from "@/queries/tag";
-import { deletePost } from "@/lib/services/postService";
+import { deletePost } from "@/lib/api/postApi";
 
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
-jest.mock("@/lib/services/postService", () => ({ deletePost: jest.fn() }));
+jest.mock("@/lib/api/postApi", () => ({ deletePost: jest.fn() }));
 
 function setup() {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });

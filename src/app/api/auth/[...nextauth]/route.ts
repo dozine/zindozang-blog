@@ -1,4 +1,4 @@
-import { authOptions } from "@/lib/services/authService";
+import { authOptions } from "@/server/auth/session";
 import NextAuth from "next-auth";
 
 const handler = NextAuth(authOptions);

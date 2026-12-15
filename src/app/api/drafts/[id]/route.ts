@@ -1,12 +1,12 @@
 import { requireUser } from "@/server/auth";
-import { draftError } from "@/lib/api/draftError";
-import { errorResponse } from "@/lib/api/errors";
+import { draftErrorResponse } from "@/server/errors/draftErrorResponse";
+import { errorResponse } from "@/server/errors/errorResponse";
 import { toDraftResponse } from "@/lib/serializers/responses";
 import type { DraftIdRequest } from "@/types/api/draft";
 import { parseApiRequest } from "@/lib/zod/request";
 import { deleteDraftSchema, draftIdSchema } from "@/lib/zod/draft";
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthSession } from "@/lib/services/authService";
+import { getAuthSession } from "@/server/auth/session";
 import { getDraft, deleteDraft } from "@/server/drafts/draftService";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<DraftIdRequest> }) {
@@ -21,7 +21,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<Draft
     const post = await getDraft(id, email);
     return NextResponse.json(toDraftResponse(post), { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    return draftError(error);
+    return draftErrorResponse(error);
   }
 }
 
@@ -39,6 +39,6 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<Dra
     await deleteDraft(id, parsed.data, email);
     return NextResponse.json({ success: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    return draftError(error);
+    return draftErrorResponse(error);
   }
 }

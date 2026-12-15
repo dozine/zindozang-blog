@@ -5,10 +5,10 @@ import { useCreatePost } from "@/queries/post";
 import { useUpdatePost } from "@/queries/post";
 import { postQueryKeys } from "@/queries/post";
 import { tagQueryKeys } from "@/queries/tag";
-import { createPost, updatePost } from "@/lib/services/postService";
+import { createPost, updatePost } from "@/lib/api/postApi";
 import type { CreatePostResponse } from "@/types/api/post";
 
-jest.mock("@/lib/services/postService", () => ({ createPost: jest.fn(), updatePost: jest.fn() }));
+jest.mock("@/lib/api/postApi", () => ({ createPost: jest.fn(), updatePost: jest.fn() }));
 
 function setup() {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });

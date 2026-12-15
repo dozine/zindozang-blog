@@ -20,7 +20,7 @@ import { requireUser, isAdminEmail } from "@/server/auth";
 import { randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/db/prisma";
-import { ServerError } from "@/server/errors";
+import { ServerError } from "@/server/errors/serverError";
 import { DEFAULT_POST_FONT, POST_PER_PAGE } from "@/lib/constants/post";
 import { resolvePostSlug } from "@/lib/utils/slug";
 import type { CreatePostRequest, UpdatePostRequest } from "@/types/api/post";

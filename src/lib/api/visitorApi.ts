@@ -3,7 +3,7 @@ import { trackVisitorResponseSchema, visitorStatsResponseSchema } from "@/lib/zo
 import { parseApiResponse } from "@/lib/zod/response";
 import type { GetVisitorStatsResponse, TrackVisitorResponse } from "@/types/api/visitor";
 
-export const visitorService = {
+export const visitorApi = {
   trackVisitor: async (): Promise<TrackVisitorResponse> => {
     const response = await fetch(API_ENDPOINTS.visitor, {
       method: "POST",

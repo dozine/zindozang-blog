@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import NextAuth, { type Session } from "next-auth";
 import { NextRequest } from "next/server";
-import { authOptions } from "@/lib/services/authService";
+import { authOptions } from "@/server/auth/session";
 
 jest.mock("@/lib/db/prisma", () => ({ __esModule: true, default: {} }));
 jest.mock("next/headers", () => ({

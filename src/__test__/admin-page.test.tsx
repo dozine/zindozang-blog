@@ -1,12 +1,12 @@
 /** @jest-environment node */
 import AdminPage from "@/app/admin/posts/page";
-import { getAuthSession } from "@/lib/services/authService";
+import { getAuthSession } from "@/server/auth/session";
 import prisma from "@/lib/db/prisma";
 import OverviewPage from "@/app/admin/page";
 import StatsPage from "@/app/admin/stats/page";
 import TaxonomiesPage from "@/app/admin/taxonomies/page";
 
-jest.mock("@/lib/services/authService", () => ({ getAuthSession: jest.fn() }));
+jest.mock("@/server/auth/session", () => ({ getAuthSession: jest.fn() }));
 jest.mock("@/app/admin/AdminDashboard", () => ({ __esModule: true, default: () => null }));
 jest.mock("next/navigation", () => ({
   redirect: jest.fn(() => {

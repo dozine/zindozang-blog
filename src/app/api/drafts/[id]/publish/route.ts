@@ -1,9 +1,9 @@
 import { requireUser } from "@/server/auth";
-import { draftError } from "@/lib/api/draftError";
-import { errorResponse } from "@/lib/api/errors";
+import { draftErrorResponse } from "@/server/errors/draftErrorResponse";
+import { errorResponse } from "@/server/errors/errorResponse";
 import type { DraftIdRequest } from "@/types/api/draft";
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthSession } from "@/lib/services/authService";
+import { getAuthSession } from "@/server/auth/session";
 import { parseApiRequest } from "@/lib/zod/request";
 import { publishDraftSchema, draftIdSchema } from "@/lib/zod/draft";
 import { publishDraft } from "@/server/drafts/draftService";
@@ -23,6 +23,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<Draft
     const post = await publishDraft(id, parsed.data, email);
     return NextResponse.json(toPostResponse(post));
   } catch (error) {
-    return draftError(error);
+    return draftErrorResponse(error);
   }
 }

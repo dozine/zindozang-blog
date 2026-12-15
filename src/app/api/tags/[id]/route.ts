@@ -1,8 +1,8 @@
-import { errorResponse } from "@/lib/api/errors";
-import { serverErrorResponse } from "@/lib/api/serverError";
+import { errorResponse } from "@/server/errors/errorResponse";
+import { serverErrorResponse } from "@/server/errors/serverErrorResponse";
 import { tagByIdSchema } from "@/lib/zod/tag";
 import { requireAdmin } from "@/server/auth";
-import { getAuthSession } from "@/lib/services/authService";
+import { getAuthSession } from "@/server/auth/session";
 import { getTag, deleteTag } from "@/server/tags/tagService";
 import { toTagDetailResponse } from "@/lib/serializers/responses";
 import type { TagByIdRequest } from "@/types/api/tag";

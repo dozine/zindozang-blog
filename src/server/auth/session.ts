@@ -2,7 +2,7 @@ import { isAdminEmail } from "@/server/auth";
 import { PrismaAdapter } from "@next-auth/prisma-adapter";
 import GithubProvider from "next-auth/providers/github";
 import GoogleProvider from "next-auth/providers/google";
-import prisma from "../db/prisma";
+import prisma from "@/lib/db/prisma";
 import { getServerSession } from "next-auth";
 import type { NextAuthOptions } from "next-auth";
 import type { Session } from "next-auth";
