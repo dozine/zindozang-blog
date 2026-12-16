@@ -10,7 +10,7 @@ import type { PostSlugRequest } from "@/types/api/post";
 import { NextRequest, NextResponse } from "next/server";
 
 //GET SINGLE POST
-export const GET = async (req: NextRequest, { params }: { params: Promise<PostSlugRequest> }) => {
+export async function GET(req: NextRequest, { params }: { params: Promise<PostSlugRequest> }) {
   try {
     const { slug } = await params;
     const session = await getAuthSession();
@@ -29,13 +29,10 @@ export const GET = async (req: NextRequest, { params }: { params: Promise<PostSl
       prismaErrors: { P2025: "POST_NOT_FOUND" },
     });
   }
-};
+}
 
 //DELETE POST
-export const DELETE = async (
-  req: NextRequest,
-  { params }: { params: Promise<PostSlugRequest> }
-) => {
+export async function DELETE(req: NextRequest, { params }: { params: Promise<PostSlugRequest> }) {
   try {
     const email = (await getAuthSession())?.user?.email;
     requireAdmin(email);
@@ -54,9 +51,9 @@ export const DELETE = async (
       prismaErrors: { P2025: "POST_NOT_FOUND" },
     });
   }
-};
+}
 
-export const PUT = async (req: NextRequest, { params }: { params: Promise<PostSlugRequest> }) => {
+export async function PUT(req: NextRequest, { params }: { params: Promise<PostSlugRequest> }) {
   try {
     const email = (await getAuthSession())?.user?.email;
     requireAdmin(email);
@@ -83,4 +80,4 @@ export const PUT = async (req: NextRequest, { params }: { params: Promise<PostSl
       },
     });
   }
-};
+}

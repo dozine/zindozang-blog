@@ -8,7 +8,7 @@ import { parseApiRequest } from "@/lib/zod/request";
 import { createPost, listPosts } from "@/server/posts/postService";
 import { NextRequest, NextResponse } from "next/server";
 
-export const GET = async (req: NextRequest) => {
+export async function GET(req: NextRequest) {
   try {
     const session = await getAuthSession();
     const { searchParams } = new URL(req.url);
@@ -30,9 +30,9 @@ export const GET = async (req: NextRequest) => {
   } catch (error) {
     return serverErrorResponse(error, { context: "Error listing posts:" });
   }
-};
+}
 
-export const POST = async (req: NextRequest) => {
+export async function POST(req: NextRequest) {
   try {
     const email = (await getAuthSession())?.user?.email;
     requireAdmin(email);
@@ -46,4 +46,4 @@ export const POST = async (req: NextRequest) => {
       prismaErrors: { P2002: "POST_ALREADY_EXISTS" },
     });
   }
-};
+}
