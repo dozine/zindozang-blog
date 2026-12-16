@@ -13,14 +13,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<Draft
   try {
     const email = (await getAuthSession())?.user?.email;
     requireAdmin(email);
-    const parsed = await parseApiRequest(req, publishDraftSchema);
-    if (!parsed.success) return parsed.response;
-    const path = draftIdSchema.safeParse(await params);
-    if (!path.success) {
+    const parsedBody = await parseApiRequest(req, publishDraftSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const parsedParams = draftIdSchema.safeParse(await params);
+    if (!parsedParams.success) {
       return errorResponse("INVALID_REQUEST", { message: "유효하지 않은 초안 ID입니다." });
     }
-    const { id } = path.data;
-    const post = await publishDraft(id, parsed.data, email);
+    const { id } = parsedParams.data;
+    const post = await publishDraft(id, parsedBody.data, email);
     return NextResponse.json(toPostResponse(post));
   } catch (error) {
     return draftErrorResponse(error);

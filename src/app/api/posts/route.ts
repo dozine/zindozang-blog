@@ -36,9 +36,9 @@ export const POST = async (req: NextRequest) => {
   try {
     const email = (await getAuthSession())?.user?.email;
     requireAdmin(email);
-    const validation = await parseApiRequest(req, createPostSchema);
-    if (validation.success === false) return validation.response;
-    const post = await createPost(validation.data, email);
+    const parsed = await parseApiRequest(req, createPostSchema);
+    if (parsed.success === false) return parsed.response;
+    const post = await createPost(parsed.data, email);
     return NextResponse.json(toPostResponse(post));
   } catch (error) {
     return serverErrorResponse(error, {

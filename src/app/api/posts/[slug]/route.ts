@@ -66,9 +66,9 @@ export const PUT = async (req: NextRequest, { params }: { params: Promise<PostSl
       return errorResponse("INVALID_REQUEST");
     }
 
-    const validation = await parseApiRequest(req, updatePostSchema);
-    if (validation.success === false) return validation.response;
-    const result = await updatePost(slug, validation.data, email);
+    const parsedBody = await parseApiRequest(req, updatePostSchema);
+    if (parsedBody.success === false) return parsedBody.response;
+    const result = await updatePost(slug, parsedBody.data, email);
 
     return new NextResponse(JSON.stringify(toPostResponse(result)), {
       status: 200,

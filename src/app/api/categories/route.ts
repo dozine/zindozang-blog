@@ -28,9 +28,9 @@ export const POST = async (req: NextRequest) => {
     const email = (await getAuthSession())?.user?.email;
     requireAdmin(email);
 
-    const validation = await parseApiRequest(req, createCategorySchema);
-    if (validation.success === false) return validation.response;
-    const newCategory = await createCategory(validation.data, email);
+    const parsed = await parseApiRequest(req, createCategorySchema);
+    if (parsed.success === false) return parsed.response;
+    const newCategory = await createCategory(parsed.data, email);
 
     return NextResponse.json(
       { message: "카테고리 생성 완료", category: toCategoryResponse(newCategory) },
@@ -51,11 +51,11 @@ export const DELETE = async (req: NextRequest) => {
     requireAdmin(email);
 
     const { searchParams } = new URL(req.url);
-    const validation = deleteCategorySchema.safeParse({ id: searchParams.get("id") });
-    if (!validation.success) {
+    const parsed = deleteCategorySchema.safeParse({ id: searchParams.get("id") });
+    if (!parsed.success) {
       return errorResponse("INVALID_REQUEST", { message: "카테고리 id가 없습니다." });
     }
-    const { id } = validation.data;
+    const { id } = parsed.data;
 
     const deleted = await deleteCategory(id, email);
 
