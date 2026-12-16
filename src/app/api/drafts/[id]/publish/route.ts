@@ -9,7 +9,11 @@ import { publishDraftSchema, draftIdSchema } from "@/lib/zod/draft";
 import { publishDraft } from "@/server/drafts/draftService";
 import { toPostResponse } from "@/lib/serializers/responses";
 
-export async function POST(req: NextRequest, { params }: { params: Promise<DraftIdRequest> }) {
+interface DraftRouteContext {
+  params: Promise<DraftIdRequest>;
+}
+
+export async function POST(req: NextRequest, { params }: DraftRouteContext) {
   try {
     const email = (await getAuthSession())?.user?.email;
     requireAdmin(email);

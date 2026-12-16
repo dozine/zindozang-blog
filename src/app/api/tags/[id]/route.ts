@@ -8,7 +8,11 @@ import { toTagDetailResponse } from "@/lib/serializers/responses";
 import type { TagByIdRequest } from "@/types/api/tag";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(req: NextRequest, { params }: { params: Promise<TagByIdRequest> }) {
+interface TagRouteContext {
+  params: Promise<TagByIdRequest>;
+}
+
+export async function GET(_req: NextRequest, { params }: TagRouteContext) {
   const { id } = await params;
   if (!tagByIdSchema.safeParse({ id }).success) {
     return errorResponse("INVALID_REQUEST", { message: "유효하지 않은 태그 ID입니다." });
@@ -23,7 +27,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<TagByI
 }
 
 // DELETE: 태그 삭제
-export async function DELETE(res: NextRequest, { params }: { params: Promise<TagByIdRequest> }) {
+export async function DELETE(_req: NextRequest, { params }: TagRouteContext) {
   try {
     const email = (await getAuthSession())?.user?.email;
     requireAdmin(email);

@@ -9,8 +9,12 @@ import { parseApiRequest } from "@/lib/zod/request";
 import type { PostSlugRequest } from "@/types/api/post";
 import { NextRequest, NextResponse } from "next/server";
 
+interface PostRouteContext {
+  params: Promise<PostSlugRequest>;
+}
+
 //GET SINGLE POST
-export async function GET(req: NextRequest, { params }: { params: Promise<PostSlugRequest> }) {
+export async function GET(_req: NextRequest, { params }: PostRouteContext) {
   try {
     const { slug } = await params;
     const session = await getAuthSession();
@@ -32,7 +36,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<PostSl
 }
 
 //DELETE POST
-export async function DELETE(req: NextRequest, { params }: { params: Promise<PostSlugRequest> }) {
+export async function DELETE(_req: NextRequest, { params }: PostRouteContext) {
   try {
     const email = (await getAuthSession())?.user?.email;
     requireAdmin(email);
@@ -53,7 +57,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<Pos
   }
 }
 
-export async function PUT(req: NextRequest, { params }: { params: Promise<PostSlugRequest> }) {
+export async function PUT(req: NextRequest, { params }: PostRouteContext) {
   try {
     const email = (await getAuthSession())?.user?.email;
     requireAdmin(email);

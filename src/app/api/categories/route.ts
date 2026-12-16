@@ -12,7 +12,6 @@ import { toCategoryResponse } from "@/lib/serializers/responses";
 import { createCategorySchema, deleteCategorySchema } from "@/lib/zod/category";
 import { parseApiRequest } from "@/lib/zod/request";
 
-// GET API 함수
 export async function GET() {
   try {
     const categories = await listCategories();
@@ -22,7 +21,6 @@ export async function GET() {
   }
 }
 
-// POST API 함수
 export async function POST(req: NextRequest) {
   try {
     const email = (await getAuthSession())?.user?.email;

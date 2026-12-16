@@ -9,7 +9,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAuthSession } from "@/server/auth/session";
 import { getDraft, deleteDraft } from "@/server/drafts/draftService";
 
-export async function GET(_req: NextRequest, { params }: { params: Promise<DraftIdRequest> }) {
+interface DraftRouteContext {
+  params: Promise<DraftIdRequest>;
+}
+
+export async function GET(_req: NextRequest, { params }: DraftRouteContext) {
   try {
     const email = (await getAuthSession())?.user?.email;
     requireAdmin(email);
@@ -25,7 +29,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<Draft
   }
 }
 
-export async function DELETE(req: NextRequest, { params }: { params: Promise<DraftIdRequest> }) {
+export async function DELETE(req: NextRequest, { params }: DraftRouteContext) {
   try {
     const email = (await getAuthSession())?.user?.email;
     requireAdmin(email);
