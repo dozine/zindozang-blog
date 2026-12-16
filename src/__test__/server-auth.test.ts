@@ -1,4 +1,13 @@
 /** @jest-environment node */
+import { createPost, updatePost, deletePost } from "@/server/posts/postService";
+import {
+  listDrafts,
+  getDraft,
+  saveDraft,
+  deleteDraft,
+  publishDraft,
+} from "@/server/drafts/draftService";
+import type { SaveDraftRequest, PublishDraftRequest } from "@/types/api/draft";
 import prisma from "@/lib/db/prisma";
 import { createCategory, deleteCategory } from "@/server/categories/categoryService";
 import { createTag, deleteTag } from "@/server/tags/tagService";
@@ -25,6 +34,20 @@ afterEach(() => {
 });
 
 const mutations = [
+  ["게시글 생성", (email?: string | null) => createPost({ title: "Title", desc: "Body" }, email)],
+  [
+    "게시글 수정",
+    (email?: string | null) => updatePost("hello", { title: "Title", desc: "Body" }, email),
+  ],
+  ["게시글 삭제", (email?: string | null) => deletePost("hello", email)],
+  ["초안 목록", (email?: string | null) => listDrafts(email)],
+  ["초안 조회", (email?: string | null) => getDraft("draft-1", email)],
+  ["초안 저장", (email?: string | null) => saveDraft({} as SaveDraftRequest, email)],
+  ["초안 삭제", (email?: string | null) => deleteDraft("draft-1", { updatedAt: null }, email)],
+  [
+    "초안 발행",
+    (email?: string | null) => publishDraft("draft-1", {} as PublishDraftRequest, email),
+  ],
   [
     "카테고리 생성",
     (email?: string | null) => createCategory({ slug: "notes", title: "Notes" }, email),

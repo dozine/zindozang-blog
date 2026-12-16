@@ -1,4 +1,4 @@
-import { requireUser } from "@/server/auth";
+import { requireAdmin } from "@/server/auth";
 import { errorResponse } from "@/server/errors/errorResponse";
 import { serverErrorResponse } from "@/server/errors/serverErrorResponse";
 import { getAuthSession } from "@/server/auth/session";
@@ -35,7 +35,7 @@ export const GET = async (req: NextRequest) => {
 export const POST = async (req: NextRequest) => {
   try {
     const email = (await getAuthSession())?.user?.email;
-    requireUser(email);
+    requireAdmin(email);
     const validation = await parseApiRequest(req, createPostSchema);
     if (validation.success === false) return validation.response;
     const post = await createPost(validation.data, email);

@@ -1,4 +1,4 @@
-import { requireUser } from "@/server/auth";
+import { requireAdmin } from "@/server/auth";
 import { serverErrorResponse } from "@/server/errors/serverErrorResponse";
 import { errorResponse } from "@/server/errors/errorResponse";
 import { getAuthSession } from "@/server/auth/session";
@@ -38,7 +38,7 @@ export const DELETE = async (
 ) => {
   try {
     const email = (await getAuthSession())?.user?.email;
-    requireUser(email);
+    requireAdmin(email);
     const { slug } = await params;
     if (!postSlugSchema.safeParse({ slug }).success) {
       return errorResponse("INVALID_REQUEST");
@@ -59,7 +59,7 @@ export const DELETE = async (
 export const PUT = async (req: NextRequest, { params }: { params: Promise<PostSlugRequest> }) => {
   try {
     const email = (await getAuthSession())?.user?.email;
-    requireUser(email);
+    requireAdmin(email);
 
     const { slug } = await params;
     if (!postSlugSchema.safeParse({ slug }).success) {

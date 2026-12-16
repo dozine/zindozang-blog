@@ -1,4 +1,4 @@
-import { requireUser } from "@/server/auth";
+import { requireAdmin } from "@/server/auth";
 import { draftErrorResponse } from "@/server/errors/draftErrorResponse";
 import { errorResponse } from "@/server/errors/errorResponse";
 import { toDraftResponse } from "@/lib/serializers/responses";
@@ -12,7 +12,7 @@ import { getDraft, deleteDraft } from "@/server/drafts/draftService";
 export async function GET(_req: NextRequest, { params }: { params: Promise<DraftIdRequest> }) {
   try {
     const email = (await getAuthSession())?.user?.email;
-    requireUser(email);
+    requireAdmin(email);
     const path = draftIdSchema.safeParse(await params);
     if (!path.success) {
       return errorResponse("INVALID_REQUEST", { message: "유효하지 않은 초안 ID입니다." });
@@ -28,7 +28,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<Draft
 export async function DELETE(req: NextRequest, { params }: { params: Promise<DraftIdRequest> }) {
   try {
     const email = (await getAuthSession())?.user?.email;
-    requireUser(email);
+    requireAdmin(email);
     const parsed = await parseApiRequest(req, deleteDraftSchema);
     if (!parsed.success) return parsed.response;
     const path = draftIdSchema.safeParse(await params);

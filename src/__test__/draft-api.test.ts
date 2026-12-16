@@ -71,7 +71,14 @@ const req = (body?: unknown) =>
     body === undefined ? undefined : { method: "POST", body: JSON.stringify(body) }
   );
 const context = { params: Promise.resolve({ id: post.id }) };
+const originalAdminEmail = process.env.MYEMAIL;
+afterEach(() => {
+  if (originalAdminEmail === undefined) delete process.env.MYEMAIL;
+  else process.env.MYEMAIL = originalAdminEmail;
+});
+
 beforeEach(() => {
+  process.env.MYEMAIL = email;
   jest.resetAllMocks();
   jest.mocked(getAuthSession).mockResolvedValue({ user: { email }, expires: "2099-01-01" });
   db.$transaction.mockImplementation((callback: (tx: unknown) => unknown) => callback(db));
@@ -402,4 +409,24 @@ test("서버 서비스의 저장·발행 충돌은 태그를 변경하기 전에
   expect(db.postTag.deleteMany).not.toHaveBeenCalled();
   expect(db.postTag.create).not.toHaveBeenCalled();
   expect(db.post.findUniqueOrThrow).not.toHaveBeenCalled();
+});
+
+test("관리자가 아닌 세션은 잘못된 입력 검증보다 먼저 모든 초안 API에서 거절한다", async () => {
+  jest
+    .mocked(getAuthSession)
+    .mockResolvedValue({ user: { email: "reader@example.test" }, expires: "2099-01-01" });
+  const responses = [
+    await list(),
+    await save(req({})),
+    await load(req(), context),
+    await remove(req({}), context),
+    await publish(req({}), context),
+  ];
+  for (const response of responses) {
+    expect(response.status).toBe(403);
+    expect((await response.json()).code).toBe("FORBIDDEN");
+  }
+  expect(db.$transaction).not.toHaveBeenCalled();
+  expect(db.post.findMany).not.toHaveBeenCalled();
+  expect(db.post.findFirst).not.toHaveBeenCalled();
 });
