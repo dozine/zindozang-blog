@@ -1,3 +1,4 @@
+import { createTagSchema } from "@/lib/zod/tag";
 import {
   findAllTagsWithPostCount,
   findTagWithPostsById,
@@ -39,9 +40,12 @@ export async function getTag(id: string): Promise<TagWithPosts> {
 
 export async function createTag({ name }: CreateTagRequest, email?: string | null): Promise<Tag> {
   requireAdmin(email);
-  const existing = await findTagByName(name);
+  const parsed = createTagSchema.safeParse({ name });
+  if (!parsed.success) throw new ServerError("INVALID_REQUEST");
+  const normalizedName = parsed.data.name;
+  const existing = await findTagByName(normalizedName);
   if (existing) throw new DuplicateTagError(existing);
-  return insertTag(name);
+  return insertTag(normalizedName);
 }
 
 /** 게시글은 보존하고 태그 연결과 태그를 함께 삭제한다. */

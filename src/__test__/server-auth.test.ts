@@ -84,3 +84,27 @@ describe.each(mutations)("%s 서버 서비스 권한 검사", (_name, mutate) =>
     expectNoDatabaseAccess();
   });
 });
+
+test("태그 생성은 서버에서 공백을 제거한 이름으로 중복 확인하고 저장한다", async () => {
+  jest.mocked(prisma.tag.findUnique).mockResolvedValue(null);
+  await createTag({ name: "  React  " }, "admin@example.test");
+  expect(prisma.tag.findUnique).toHaveBeenCalledWith({ where: { name: "React" } });
+  expect(prisma.tag.create).toHaveBeenCalledWith({ data: { name: "React" } });
+});
+
+test("앞뒤 공백만 다른 기존 태그는 중복으로 처리한다", async () => {
+  const tag = { id: "tag-1", name: "React" };
+  jest.mocked(prisma.tag.findUnique).mockResolvedValue(tag);
+  await expect(createTag({ name: " React " }, "admin@example.test")).rejects.toMatchObject({
+    code: "TAG_ALREADY_EXISTS",
+    existingTag: tag,
+  });
+  expect(prisma.tag.create).not.toHaveBeenCalled();
+});
+
+test("서비스를 직접 호출해도 공백뿐인 태그는 저장하지 않는다", async () => {
+  await expect(createTag({ name: " \t " }, "admin@example.test")).rejects.toMatchObject({
+    code: "INVALID_REQUEST",
+  });
+  expectNoDatabaseAccess();
+});

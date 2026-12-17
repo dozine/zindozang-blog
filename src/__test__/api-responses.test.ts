@@ -194,7 +194,7 @@ test("tag list, duplicate response and detail expose only declared fields", asyn
   db.tag.findUnique
     .mockResolvedValueOnce(tag)
     .mockResolvedValueOnce({ ...tag, posts: [{ ...relation, post }] });
-  const duplicate = await createTag(request("POST", { name: "React" }));
+  const duplicate = await createTag(request("POST", { name: " React " }));
   expect(duplicate.status).toBe(409);
   expect(await duplicate.json()).toEqual({
     code: "TAG_ALREADY_EXISTS",
