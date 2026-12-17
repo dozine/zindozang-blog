@@ -1,3 +1,4 @@
+import { isValidPagination } from "@/lib/zod/pagination";
 import {
   findPosts,
   countPosts,
@@ -41,6 +42,7 @@ export async function listPosts(
   { page, cat, tags, postPerPage = POST_PER_PAGE }: ListPostsInput,
   userEmail?: string | null
 ) {
+  if (!isValidPagination(page, postPerPage)) throw new ServerError("INVALID_REQUEST");
   const selectedTags = (Array.isArray(tags) ? tags : (tags?.split(".") ?? [])).filter(Boolean);
   const filter: PostListFilter = {
     cat,

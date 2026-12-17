@@ -765,14 +765,14 @@ test.each(["", "abc", "2abc", "0", "-1", "1.5", "1e2", " 2", "9007199254740992",
 test.each([
   ["", 0],
   ["?page=1", 0],
-  ["?page=2", 10],
-  ["?page=214748365", 2147483640],
+  ["?page=2", 12],
+  ["?page=178956971", 2147483640],
 ] as const)("유효한 페이지는 올바른 skip으로 조회한다: %s", async (query, skip) => {
   db.post.findMany.mockResolvedValue([]);
   db.post.count.mockResolvedValue(0);
   const response = await listPosts(new NextRequest(`http://localhost/api/posts${query}`));
   expect(response.status).toBe(200);
-  expect(db.post.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip, take: 10 }));
+  expect(db.post.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip, take: 12 }));
 });
 
 test("글 수정 시 없는 카테고리는 게시글 없음과 구분한다", async () => {

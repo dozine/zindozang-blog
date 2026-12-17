@@ -1,6 +1,11 @@
+import { notFound } from "next/navigation";
+import { POST_PER_PAGE } from "@/lib/constants/post";
+import { createPageQuerySchema } from "@/lib/zod/pagination";
 import styles from "./blogPage.module.css";
 import CardList from "@/components/cardList/CardList";
 import CategoryList from "@/components/categoryList/CategoryList";
+
+const pageQuerySchema = createPageQuerySchema(POST_PER_PAGE);
 
 const BlogPage = async ({
   searchParams,
@@ -8,7 +13,9 @@ const BlogPage = async ({
   searchParams: Promise<{ page?: string; cat?: string; tags?: string }>;
 }) => {
   const params = await searchParams;
-  const page = Number(params.page || "1");
+  const parsed = pageQuerySchema.safeParse({ page: params.page ?? "1" });
+  if (!parsed.success) notFound();
+  const { page } = parsed.data;
   const cat = params.cat || "";
   const tags = params.tags || "";
 
