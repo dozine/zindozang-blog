@@ -16,16 +16,34 @@ import {
   type PostListFilter,
   type UpdatePostData,
 } from "./postRepository";
+import type { Prisma } from "@prisma/client";
 import { findCategoryBySlug } from "@/server/categories/categoryRepository";
+import { findTagsByIds } from "@/server/tags/tagRepository";
 import { requireAdmin, isAdminEmail } from "@/server/auth";
 import { randomUUID } from "crypto";
-import { Prisma } from "@prisma/client";
 import prisma from "@/lib/db/prisma";
 import { ServerError } from "@/server/errors/serverError";
 import { DEFAULT_POST_FONT, POST_PER_PAGE } from "@/lib/constants/post";
 import { resolvePostSlug } from "@/lib/utils/slug";
 import type { CreatePostRequest, UpdatePostRequest } from "@/types/api/post";
 import type { PostData } from "@/types/post";
+
+/** 저장할 관계를 같은 트랜잭션에서 확인하고 중복 없는 태그 ID를 반환한다. */
+export async function validatePostRelations(
+  tx: Prisma.TransactionClient,
+  catSlug: string | null | undefined,
+  tags: string[] = []
+): Promise<string[]> {
+  if (catSlug && !(await findCategoryBySlug(catSlug, tx))) {
+    throw new ServerError("CATEGORY_NOT_FOUND");
+  }
+  const tagIds = [...new Set(tags)];
+  if (tagIds.length > 0) {
+    const existing = await findTagsByIds(tx, tagIds);
+    if (existing.length !== tagIds.length) throw new ServerError("TAG_NOT_FOUND");
+  }
+  return tagIds;
+}
 
 function formatPost(post: PostWithRelations): PostData {
   return { ...post, tags: post.tags.map(({ tag }) => tag) };
@@ -86,10 +104,10 @@ export async function createPost(
   userEmail?: string | null
 ): Promise<PostData> {
   requireAdmin(userEmail);
-  const { tags: tagIds } = body;
   const safeImg: string[] = Array.isArray(body.img) ? body.img : body.img ? [body.img] : [];
 
   const result = await prisma.$transaction(async (tx) => {
+    const tagIds = await validatePostRelations(tx, body.catSlug, body.tags);
     const post = await insertPost(tx, {
       title: body.title,
       slug: resolvePostSlug(body.title, body.slug) || `post-${randomUUID()}`,
@@ -145,10 +163,11 @@ export async function updatePost(
   }
 
   const result = await prisma.$transaction(async (tx) => {
-    if (catSlug && catSlug !== post.catSlug) {
-      const category = await findCategoryBySlug(catSlug, tx);
-      if (!category) throw new ServerError("CATEGORY_NOT_FOUND");
-    }
+    const tagIds = await validatePostRelations(
+      tx,
+      catSlug === undefined ? post.catSlug : catSlug,
+      tags
+    );
 
     await deletePostTags(tx, post.id);
 
@@ -167,23 +186,7 @@ export async function updatePost(
 
     await updatePostById(tx, post.id, updateData);
 
-    if (tags && Array.isArray(tags) && tags.length > 0) {
-      const validTagIds = tags.filter((id) => id && id.trim() !== "");
-      if (validTagIds.length > 0) {
-        await Promise.all(
-          validTagIds.map(async (tagId) => {
-            try {
-              await insertPostTag(tx, post.id, tagId.trim());
-            } catch (error) {
-              if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-                return;
-              }
-              throw error;
-            }
-          })
-        );
-      }
-    }
+    await Promise.all(tagIds.map((tagId) => insertPostTag(tx, post.id, tagId)));
 
     // 업데이트된 게시글과 관련 데이터 조회
     const postWithTags = await findUpdatedPostById(tx, post.id);

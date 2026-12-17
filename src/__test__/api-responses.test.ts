@@ -125,6 +125,10 @@ afterEach(() => {
 beforeEach(() => {
   process.env.MYEMAIL = "admin@example.test";
   jest.resetAllMocks();
+  db.category.findUnique.mockResolvedValue(category);
+  db.tag.findMany.mockImplementation(async ({ where }) =>
+    where.id.in.map((id: string) => ({ id }))
+  );
   jest
     .mocked(getAuthSession)
     .mockResolvedValue({ user: { email: author.email }, expires: "2099-01-01" });
@@ -811,7 +815,7 @@ test("카테고리가 있어도 수정 도중 게시글이 사라지면 게시�
   });
 });
 
-test("분류를 유지하거나 해제할 때는 카테고리 조회가 필요 없다", async () => {
+test("분류를 유지할 때는 존재 여부를 확인하고 해제할 때는 조회하지 않는다", async () => {
   db.post.findUnique.mockResolvedValue(fullPost);
   db.post.update.mockResolvedValue(post);
   for (const catSlug of [undefined, post.catSlug, null]) {
@@ -821,7 +825,8 @@ test("분류를 유지하거나 해제할 때는 카테고리 조회가 필요 �
     );
     expect(response.status).toBe(200);
   }
-  expect(db.category.findUnique).not.toHaveBeenCalled();
+  expect(db.category.findUnique).toHaveBeenCalledTimes(2);
+  expect(db.category.findUnique).toHaveBeenCalledWith({ where: { slug: post.catSlug } });
 });
 
 test.each([null, author.email, "reader@example.test"])(
