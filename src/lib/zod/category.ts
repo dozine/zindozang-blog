@@ -1,9 +1,15 @@
 import { z } from "zod";
 import { requiredText } from "./common";
 
+export const categoryTitleSchema = z
+  .string({ error: "카테고리 이름을 입력해주세요." })
+  .trim()
+  .min(1, "카테고리 이름을 입력해주세요.")
+  .regex(/^[A-Za-z0-9 -]+$/, "카테고리 이름은 영문, 숫자, 공백, 하이픈만 사용할 수 있습니다.")
+  .regex(/[A-Za-z0-9]/, "카테고리 이름에 영문 또는 숫자를 포함해주세요.");
+
 export const createCategorySchema = z.object({
-  slug: requiredText("카테고리 주소를 입력해주세요."),
-  title: requiredText("카테고리 이름을 입력해주세요."),
+  title: categoryTitleSchema,
   img: z.string({ error: "이미지 형식을 확인해주세요." }).nullable().optional(),
 });
 

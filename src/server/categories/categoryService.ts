@@ -1,3 +1,4 @@
+import { createCategorySchema } from "@/lib/zod/category";
 import { requireAdmin } from "@/server/auth";
 import prisma from "@/lib/db/prisma";
 import { ServerError } from "@/server/errors/serverError";
@@ -21,7 +22,13 @@ export async function createCategory(
   email?: string | null
 ): Promise<Category> {
   requireAdmin(email);
-  const { slug, title, img } = input;
+  const parsed = createCategorySchema.safeParse(input);
+  if (!parsed.success) throw new ServerError("INVALID_REQUEST");
+  const { title, img } = parsed.data;
+  const slug = title
+    .toLowerCase()
+    .replace(/[ -]+/g, "-")
+    .replace(/^-+|-+$/g, "");
   const existing = await findCategoryBySlug(slug);
   if (existing) throw new ServerError("CATEGORY_ALREADY_EXISTS");
 

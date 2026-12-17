@@ -453,7 +453,7 @@ test("글 수정 시 선택한 카테고리를 연결한다", async () => {
 });
 
 test("기존 미분류 slug도 일반 카테고리로 생성할 수 있다", async () => {
-  const other = { ...category, slug: "uncategorized", title: "Other" };
+  const other = { ...category, slug: "uncategorized", title: "Uncategorized" };
   db.category.findUnique.mockResolvedValue(null);
   db.category.create.mockResolvedValue(other);
 

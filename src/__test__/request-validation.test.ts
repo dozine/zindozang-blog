@@ -90,6 +90,10 @@ const invalidCases: [string, () => Promise<Response>][] = [
     () =>
       createCategory(request("POST", JSON.stringify({ title: "Notes", slug: "notes", img: {} }))),
   ],
+  ...["개발", "Next.js", "---", "Web_Dev"].map((title): [string, () => Promise<Response>] => [
+    `category with invalid title ${title}`,
+    () => createCategory(request("POST", JSON.stringify({ title }))),
+  ]),
   ["tag with empty name", () => createTag(request("POST", JSON.stringify({ name: " " })))],
   ["tag with null body", () => createTag(request("POST", "null"))],
 ];
