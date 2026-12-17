@@ -12,7 +12,7 @@ import {
   findPublishedDraft,
   replaceDraftTags,
 } from "./draftRepository";
-import { requireUser } from "@/server/auth";
+import { requireAdmin } from "@/server/auth";
 import { randomUUID } from "crypto";
 import prisma from "@/lib/db/prisma";
 import { ServerError } from "@/server/errors/serverError";
@@ -21,7 +21,7 @@ import type { SaveDraftRequest, DeleteDraftRequest, PublishDraftRequest } from "
 import type { PostData, PostWithTagRelations } from "@/types/post";
 
 export async function listDrafts(email?: string | null): Promise<PostWithTagRelations[]> {
-  requireUser(email);
+  requireAdmin(email);
   const posts = await findDraftsByAuthor(email);
   return posts;
 }
@@ -30,7 +30,7 @@ export async function saveDraft(
   input: SaveDraftRequest,
   email?: string | null
 ): Promise<PostWithTagRelations> {
-  requireUser(email);
+  requireAdmin(email);
   const { id, updatedAt, content } = input;
   const data = {
     title: content.title,
@@ -61,7 +61,7 @@ export async function saveDraft(
 }
 
 export async function getDraft(id: string, email?: string | null): Promise<PostWithTagRelations> {
-  requireUser(email);
+  requireAdmin(email);
   const post = await findDraftById(id, email);
   if (!post) throw new ServerError("DRAFT_NOT_FOUND");
   return post;
@@ -72,7 +72,7 @@ export async function deleteDraft(
   input: DeleteDraftRequest,
   email?: string | null
 ): Promise<void> {
-  requireUser(email);
+  requireAdmin(email);
   await prisma.$transaction(async (tx) => {
     const draft = await findDraftForDeletion(tx, id, email);
     if (!draft) throw new ServerError("DRAFT_NOT_FOUND");
@@ -87,7 +87,7 @@ export async function publishDraft(
   body: PublishDraftRequest,
   email?: string | null
 ): Promise<PostData> {
-  requireUser(email);
+  requireAdmin(email);
   const post = await prisma.$transaction(async (tx) => {
     const previous = body.slug === undefined ? await findDraftSlug(tx, id, email) : null;
     const slug =

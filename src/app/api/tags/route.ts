@@ -22,9 +22,9 @@ export async function POST(req: NextRequest) {
     const email = (await getAuthSession())?.user?.email;
     requireAdmin(email);
 
-    const validation = await parseApiRequest(req, createTagSchema);
-    if (validation.success === false) return validation.response;
-    const newTag = await createTag(validation.data, email);
+    const parsed = await parseApiRequest(req, createTagSchema);
+    if (parsed.success === false) return parsed.response;
+    const newTag = await createTag(parsed.data, email);
 
     return NextResponse.json(toTagResponse(newTag), { status: 201 });
   } catch (error) {

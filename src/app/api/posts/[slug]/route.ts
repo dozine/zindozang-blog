@@ -1,4 +1,4 @@
-import { requireUser } from "@/server/auth";
+import { requireAdmin } from "@/server/auth";
 import { serverErrorResponse } from "@/server/errors/serverErrorResponse";
 import { errorResponse } from "@/server/errors/errorResponse";
 import { getAuthSession } from "@/server/auth/session";
@@ -9,8 +9,12 @@ import { parseApiRequest } from "@/lib/zod/request";
 import type { PostSlugRequest } from "@/types/api/post";
 import { NextRequest, NextResponse } from "next/server";
 
+interface PostRouteContext {
+  params: Promise<PostSlugRequest>;
+}
+
 //GET SINGLE POST
-export const GET = async (req: NextRequest, { params }: { params: Promise<PostSlugRequest> }) => {
+export async function GET(_req: NextRequest, { params }: PostRouteContext) {
   try {
     const { slug } = await params;
     const session = await getAuthSession();
@@ -29,16 +33,13 @@ export const GET = async (req: NextRequest, { params }: { params: Promise<PostSl
       prismaErrors: { P2025: "POST_NOT_FOUND" },
     });
   }
-};
+}
 
 //DELETE POST
-export const DELETE = async (
-  req: NextRequest,
-  { params }: { params: Promise<PostSlugRequest> }
-) => {
+export async function DELETE(_req: NextRequest, { params }: PostRouteContext) {
   try {
     const email = (await getAuthSession())?.user?.email;
-    requireUser(email);
+    requireAdmin(email);
     const { slug } = await params;
     if (!postSlugSchema.safeParse({ slug }).success) {
       return errorResponse("INVALID_REQUEST");
@@ -54,21 +55,21 @@ export const DELETE = async (
       prismaErrors: { P2025: "POST_NOT_FOUND" },
     });
   }
-};
+}
 
-export const PUT = async (req: NextRequest, { params }: { params: Promise<PostSlugRequest> }) => {
+export async function PUT(req: NextRequest, { params }: PostRouteContext) {
   try {
     const email = (await getAuthSession())?.user?.email;
-    requireUser(email);
+    requireAdmin(email);
 
     const { slug } = await params;
     if (!postSlugSchema.safeParse({ slug }).success) {
       return errorResponse("INVALID_REQUEST");
     }
 
-    const validation = await parseApiRequest(req, updatePostSchema);
-    if (validation.success === false) return validation.response;
-    const result = await updatePost(slug, validation.data, email);
+    const parsedBody = await parseApiRequest(req, updatePostSchema);
+    if (parsedBody.success === false) return parsedBody.response;
+    const result = await updatePost(slug, parsedBody.data, email);
 
     return new NextResponse(JSON.stringify(toPostResponse(result)), {
       status: 200,
@@ -83,4 +84,4 @@ export const PUT = async (req: NextRequest, { params }: { params: Promise<PostSl
       },
     });
   }
-};
+}

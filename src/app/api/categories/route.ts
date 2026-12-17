@@ -12,25 +12,23 @@ import { toCategoryResponse } from "@/lib/serializers/responses";
 import { createCategorySchema, deleteCategorySchema } from "@/lib/zod/category";
 import { parseApiRequest } from "@/lib/zod/request";
 
-// GET API 함수
-export const GET = async () => {
+export async function GET() {
   try {
     const categories = await listCategories();
     return NextResponse.json(categories.map(toCategoryResponse), { status: 200 });
   } catch (err) {
     return serverErrorResponse(err, { context: "카테고리 조회 오류:" });
   }
-};
+}
 
-// POST API 함수
-export const POST = async (req: NextRequest) => {
+export async function POST(req: NextRequest) {
   try {
     const email = (await getAuthSession())?.user?.email;
     requireAdmin(email);
 
-    const validation = await parseApiRequest(req, createCategorySchema);
-    if (validation.success === false) return validation.response;
-    const newCategory = await createCategory(validation.data, email);
+    const parsed = await parseApiRequest(req, createCategorySchema);
+    if (parsed.success === false) return parsed.response;
+    const newCategory = await createCategory(parsed.data, email);
 
     return NextResponse.json(
       { message: "카테고리 생성 완료", category: toCategoryResponse(newCategory) },
@@ -42,20 +40,20 @@ export const POST = async (req: NextRequest) => {
       prismaErrors: { P2002: "CATEGORY_ALREADY_EXISTS" },
     });
   }
-};
+}
 
 // DELETE API 함수 - 카테고리 삭제 및 게시글 분류 해제
-export const DELETE = async (req: NextRequest) => {
+export async function DELETE(req: NextRequest) {
   try {
     const email = (await getAuthSession())?.user?.email;
     requireAdmin(email);
 
     const { searchParams } = new URL(req.url);
-    const validation = deleteCategorySchema.safeParse({ id: searchParams.get("id") });
-    if (!validation.success) {
+    const parsed = deleteCategorySchema.safeParse({ id: searchParams.get("id") });
+    if (!parsed.success) {
       return errorResponse("INVALID_REQUEST", { message: "카테고리 id가 없습니다." });
     }
-    const { id } = validation.data;
+    const { id } = parsed.data;
 
     const deleted = await deleteCategory(id, email);
 
@@ -69,4 +67,4 @@ export const DELETE = async (req: NextRequest) => {
       prismaErrors: { P2025: "CATEGORY_NOT_FOUND" },
     });
   }
-};
+}

@@ -16,7 +16,7 @@ import {
   type UpdatePostData,
 } from "./postRepository";
 import { findCategoryBySlug } from "@/server/categories/categoryRepository";
-import { requireUser, isAdminEmail } from "@/server/auth";
+import { requireAdmin, isAdminEmail } from "@/server/auth";
 import { randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/db/prisma";
@@ -83,7 +83,7 @@ export async function createPost(
   body: CreatePostRequest,
   userEmail?: string | null
 ): Promise<PostData> {
-  requireUser(userEmail);
+  requireAdmin(userEmail);
   const { tags: tagIds } = body;
   const safeImg: string[] = Array.isArray(body.img) ? body.img : body.img ? [body.img] : [];
 
@@ -124,7 +124,7 @@ export async function updatePost(
   body: UpdatePostRequest,
   userEmail?: string | null
 ): Promise<PostData> {
-  requireUser(userEmail);
+  requireAdmin(userEmail);
   const { title, desc, img, tags, isPublished, catSlug } = body;
   const formattedImg: string[] = Array.isArray(img)
     ? img
@@ -203,7 +203,7 @@ export async function updatePost(
 }
 
 export async function deletePost(slug: string, userEmail?: string | null): Promise<void> {
-  requireUser(userEmail);
+  requireAdmin(userEmail);
   const post = await findPostBySlug(slug);
   if (!post || post.status === "DRAFT") throw new ServerError("POST_NOT_FOUND");
   if (post.userEmail !== userEmail) throw new ServerError("FORBIDDEN");

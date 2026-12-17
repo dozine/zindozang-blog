@@ -1,4 +1,4 @@
-import { requireUser } from "@/server/auth";
+import { requireAdmin } from "@/server/auth";
 import { errorResponse } from "@/server/errors/errorResponse";
 import { serverErrorResponse } from "@/server/errors/serverErrorResponse";
 import { getAuthSession } from "@/server/auth/session";
@@ -8,7 +8,7 @@ import { parseApiRequest } from "@/lib/zod/request";
 import { createPost, listPosts } from "@/server/posts/postService";
 import { NextRequest, NextResponse } from "next/server";
 
-export const GET = async (req: NextRequest) => {
+export async function GET(req: NextRequest) {
   try {
     const session = await getAuthSession();
     const { searchParams } = new URL(req.url);
@@ -30,15 +30,15 @@ export const GET = async (req: NextRequest) => {
   } catch (error) {
     return serverErrorResponse(error, { context: "Error listing posts:" });
   }
-};
+}
 
-export const POST = async (req: NextRequest) => {
+export async function POST(req: NextRequest) {
   try {
     const email = (await getAuthSession())?.user?.email;
-    requireUser(email);
-    const validation = await parseApiRequest(req, createPostSchema);
-    if (validation.success === false) return validation.response;
-    const post = await createPost(validation.data, email);
+    requireAdmin(email);
+    const parsed = await parseApiRequest(req, createPostSchema);
+    if (parsed.success === false) return parsed.response;
+    const post = await createPost(parsed.data, email);
     return NextResponse.json(toPostResponse(post));
   } catch (error) {
     return serverErrorResponse(error, {
@@ -46,4 +46,4 @@ export const POST = async (req: NextRequest) => {
       prismaErrors: { P2002: "POST_ALREADY_EXISTS" },
     });
   }
-};
+}

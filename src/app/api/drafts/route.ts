@@ -1,4 +1,4 @@
-import { requireUser } from "@/server/auth";
+import { requireAdmin } from "@/server/auth";
 import { draftErrorResponse } from "@/server/errors/draftErrorResponse";
 import { toDraftResponse } from "@/lib/serializers/responses";
 import { NextRequest, NextResponse } from "next/server";
@@ -10,7 +10,7 @@ import { listDrafts, saveDraft } from "@/server/drafts/draftService";
 export async function GET() {
   try {
     const email = (await getAuthSession())?.user?.email;
-    requireUser(email);
+    requireAdmin(email);
     const posts = await listDrafts(email);
     return NextResponse.json(posts.map(toDraftResponse), {
       headers: { "Cache-Control": "no-store" },
@@ -22,7 +22,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const email = (await getAuthSession())?.user?.email;
-    requireUser(email);
+    requireAdmin(email);
     const parsed = await parseApiRequest(req, saveDraftSchema);
     if (!parsed.success) return parsed.response;
     const post = await saveDraft(parsed.data, email);

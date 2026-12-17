@@ -27,7 +27,14 @@ const tx = {
 };
 const input = { title: "Title", desc: "Body", catSlug: "new", tags: ["tag-1"] };
 
+const originalAdminEmail = process.env.MYEMAIL;
+afterEach(() => {
+  if (originalAdminEmail === undefined) delete process.env.MYEMAIL;
+  else process.env.MYEMAIL = originalAdminEmail;
+});
+
 beforeEach(() => {
+  process.env.MYEMAIL = email;
   jest.resetAllMocks();
   jest.mocked(prisma.post.findUnique).mockResolvedValue(post as never);
   jest
