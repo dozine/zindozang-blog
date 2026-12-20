@@ -1,6 +1,11 @@
 import { isValidPagination } from "@/lib/zod/pagination";
 import {
   findPosts,
+  countManagedPosts,
+  findManagedPosts,
+  findRecentPostsByOwner,
+  findPopularPostsByOwner,
+  sumPostViewsByOwner,
   countPosts,
   findPostBySlug,
   findPostForUpdate,
@@ -26,7 +31,7 @@ import { ServerError } from "@/server/errors/serverError";
 import { DEFAULT_POST_FONT, POST_PER_PAGE } from "@/lib/constants/post";
 import { resolvePostSlug } from "@/lib/utils/slug";
 import type { CreatePostRequest, UpdatePostRequest } from "@/types/api/post";
-import type { PostData } from "@/types/post";
+import type { PostData, PostManagementFilter } from "@/types/post";
 
 /** 저장할 관계를 같은 트랜잭션에서 확인하고 중복 없는 태그 ID를 반환한다. */
 export async function validatePostRelations(
@@ -216,4 +221,31 @@ export async function deletePost(slug: string, userEmail?: string | null): Promi
     await deletePostTags(tx, post.id);
     await removePostBySlug(tx, slug);
   });
+}
+
+export async function getPostManagementOverview(userEmail: string) {
+  const [published, privateCount, drafts, recent] = await Promise.all([
+    countManagedPosts({ userEmail, q: "", status: "published" }),
+    countManagedPosts({ userEmail, q: "", status: "private" }),
+    countManagedPosts({ userEmail, q: "", status: "draft" }),
+    findRecentPostsByOwner(userEmail, 5),
+  ]);
+  return { published, privateCount, drafts, recent };
+}
+
+export async function listManagedPosts(filter: PostManagementFilter, page: number) {
+  const pageSize = 20;
+  const count = await countManagedPosts(filter);
+  const pages = Math.max(1, Math.ceil(count / pageSize));
+  const currentPage = Math.min(page, pages);
+  const posts = await findManagedPosts(filter, pageSize, (currentPage - 1) * pageSize);
+  return { posts, count, pages, page: currentPage };
+}
+
+export async function getPublicPostStats(userEmail: string) {
+  const [popular, views] = await Promise.all([
+    findPopularPostsByOwner(userEmail, 10),
+    sumPostViewsByOwner(userEmail),
+  ]);
+  return { popular, totalViews: views._sum.views ?? 0 };
 }

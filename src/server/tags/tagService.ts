@@ -1,5 +1,6 @@
 import { createTagSchema } from "@/lib/zod/tag";
 import {
+  findAllTagsWithTotalPostCount,
   findAllTagsWithPostCount,
   findTagWithPostsById,
   findTagByName,
@@ -55,4 +56,8 @@ export async function deleteTag(id: string, email?: string | null): Promise<void
     await deleteTagRelations(tx, id);
     await removeTag(tx, id);
   });
+}
+
+export async function listTagsWithTotalPostCount() {
+  return findAllTagsWithTotalPostCount();
 }

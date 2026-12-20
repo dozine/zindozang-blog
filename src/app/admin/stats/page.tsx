@@ -1,4 +1,4 @@
-import { getAdminStats } from "@/server/admin/statsQueries";
+import { getAdminStats } from "@/lib/data/admin/stats";
 import AdminStats from "@/components/admin/AdminStats";
 
 export default async function StatsPage({

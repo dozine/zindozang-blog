@@ -1,3 +1,4 @@
+import type { PostManagementFilter } from "@/types/post";
 import prisma from "@/lib/db/prisma";
 import { publishedPostWhere } from "@/lib/data/postStatus";
 import type { Post, Prisma } from "@prisma/client";
@@ -112,4 +113,65 @@ export function deletePostTags(tx: Prisma.TransactionClient, postId: string) {
 
 export function removePostBySlug(tx: Prisma.TransactionClient, slug: string) {
   return tx.post.delete({ where: { slug } });
+}
+
+function managedPostWhere({ userEmail, q, status }: PostManagementFilter): Prisma.PostWhereInput {
+  return {
+    userEmail,
+    ...(q ? { title: { contains: q, mode: "insensitive" } } : {}),
+    ...(status === "draft"
+      ? { status: "DRAFT" }
+      : status === "all"
+        ? {}
+        : { AND: [publishedPostWhere], isPublished: status === "published" }),
+  };
+}
+
+export function countManagedPosts(filter: PostManagementFilter) {
+  return prisma.post.count({ where: managedPostWhere(filter) });
+}
+
+export function findManagedPosts(filter: PostManagementFilter, take: number, skip: number) {
+  return prisma.post.findMany({
+    where: managedPostWhere(filter),
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    skip,
+    take,
+    select: {
+      id: true,
+      title: true,
+      slug: true,
+      status: true,
+      isPublished: true,
+      updatedAt: true,
+      createdAt: true,
+      views: true,
+      cat: { select: { title: true } },
+    },
+  });
+}
+
+export function findRecentPostsByOwner(userEmail: string, take: number) {
+  return prisma.post.findMany({
+    where: { userEmail },
+    orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+    take,
+    select: { id: true, title: true, slug: true, status: true, isPublished: true, updatedAt: true },
+  });
+}
+
+export function findPopularPostsByOwner(userEmail: string, take: number) {
+  return prisma.post.findMany({
+    where: managedPostWhere({ userEmail, q: "", status: "published" }),
+    orderBy: [{ views: "desc" }, { id: "asc" }],
+    take,
+    select: { id: true, slug: true, title: true, views: true },
+  });
+}
+
+export function sumPostViewsByOwner(userEmail: string) {
+  return prisma.post.aggregate({
+    where: managedPostWhere({ userEmail, q: "", status: "published" }),
+    _sum: { views: true },
+  });
 }

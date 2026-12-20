@@ -29,3 +29,9 @@ export type PostDetailView = PostView & { isAuthor: boolean };
 export type PostWithTagRelations = Prisma.PostGetPayload<{
   include: { tags: { include: { tag: true } } };
 }>;
+
+export type PostManagementFilter = {
+  userEmail: string;
+  q: string;
+  status: "all" | "published" | "private" | "draft";
+};

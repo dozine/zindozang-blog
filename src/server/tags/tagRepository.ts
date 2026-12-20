@@ -60,3 +60,10 @@ export function removeTag(tx: Prisma.TransactionClient, id: string): Promise<Tag
 export function findTagsByIds(tx: Prisma.TransactionClient, ids: string[]) {
   return tx.tag.findMany({ where: { id: { in: ids } }, select: { id: true } });
 }
+
+export function findAllTagsWithTotalPostCount() {
+  return prisma.tag.findMany({
+    orderBy: { name: "asc" },
+    include: { _count: { select: { posts: true } } },
+  });
+}

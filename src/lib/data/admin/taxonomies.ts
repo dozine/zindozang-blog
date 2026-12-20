@@ -1,17 +1,12 @@
-import prisma from "@/lib/db/prisma";
 import { getAdminEmail } from "@/server/auth/adminSession";
+import { listCategoriesWithPostCount } from "@/server/categories/categoryService";
+import { listTagsWithTotalPostCount } from "@/server/tags/tagService";
 
 export async function getAdminTaxonomies() {
   await getAdminEmail();
   const [categories, tags] = await Promise.all([
-    prisma.category.findMany({
-      orderBy: { title: "asc" },
-      include: { _count: { select: { Posts: true } } },
-    }),
-    prisma.tag.findMany({
-      orderBy: { name: "asc" },
-      include: { _count: { select: { posts: true } } },
-    }),
+    listCategoriesWithPostCount(),
+    listTagsWithTotalPostCount(),
   ]);
   return {
     categories: categories.map(({ id, title, slug, _count }) => ({

@@ -1,4 +1,4 @@
-import { getAdminOverview } from "@/server/admin/overviewQueries";
+import { getAdminOverview } from "@/lib/data/admin/overview";
 import AdminOverview from "@/components/admin/AdminOverview";
 
 export default async function AdminPage() {

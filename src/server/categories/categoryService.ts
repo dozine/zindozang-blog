@@ -5,6 +5,7 @@ import { ServerError } from "@/server/errors/serverError";
 import type { CreateCategoryRequest } from "@/types/api/category";
 import type { Category } from "@prisma/client";
 import {
+  findAllCategoriesWithPostCount,
   findAllCategories,
   findCategoryBySlug,
   findCategoryById,
@@ -45,4 +46,8 @@ export async function deleteCategory(id: string, email?: string | null): Promise
     await clearCategoryFromPosts(tx, category.slug);
     return removeCategory(tx, id);
   });
+}
+
+export async function listCategoriesWithPostCount() {
+  return findAllCategoriesWithPostCount();
 }

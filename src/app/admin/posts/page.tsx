@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import AdminPosts from "@/components/admin/AdminPosts";
-import { getAdminPosts } from "@/server/admin/postsQueries";
+import { getAdminPosts } from "@/lib/data/admin/posts";
 
 export const metadata: Metadata = {
   title: "관리자",
