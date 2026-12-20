@@ -13,7 +13,7 @@ export default async function StatsPage({
   const email = await getAdminEmail();
   const params = await searchParams;
   const days =
-    typeof params.days === "string" && ["7", "30", "90"].includes(params.days)
+    typeof params.days === "string" && ["1", "7", "30", "90"].includes(params.days)
       ? Number(params.days)
       : 30;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
@@ -69,13 +69,13 @@ export default async function StatsPage({
           <p>일별 방문 추이와 조회수가 높은 공개 글을 확인하세요.</p>
         </div>
         <nav aria-label="통계 기간" className={styles.rangeLinks}>
-          {[7, 30, 90].map((range) => (
+          {[1, 7, 30, 90].map((range) => (
             <Link
               key={range}
               href={`/admin/stats?days=${range}`}
               aria-current={days === range ? "page" : undefined}
             >
-              최근 {range}일
+              {range === 1 ? "오늘" : `최근 ${range}일`}
             </Link>
           ))}
         </nav>
@@ -96,61 +96,66 @@ export default async function StatsPage({
         한국 시간 기준 · 방문자는 기존 쿠키 기반 집계로, 기간 합계는 일별 수의 합입니다. 글 조회수는
         선택 기간과 관계없는 누적 값입니다.
       </p>
-      <section className={styles.panel}>
-        <div className={styles.sectionHeader}>
-          <h2>일별 방문자</h2>
-          <span>
-            {dates[0]} ~ {today}
-          </span>
-        </div>
-        {!visitors.length && (
-          <p className={styles.empty}>선택 기간에 수집된 방문 기록이 없습니다.</p>
-        )}
-        <div
-          className={styles.chart}
-          role="img"
-          aria-label={`최근 ${days}일 일별 방문자 추이. 합계 ${total}명. 상세 수치는 아래 일별 기록에서 확인할 수 있습니다.`}
-        >
-          {series.map((day) => (
-            <div
-              key={day.date}
-              className={styles.chartColumn}
-              title={`${day.date}: ${day.count}명`}
-            >
-              <div className={styles.chartBar} style={{ height: `${(day.count / peak) * 100}%` }} />
-            </div>
-          ))}
-        </div>
-        <div className={styles.chartLabels}>
-          <span>{dates[0]}</span>
-          <span>{today}</span>
-        </div>
-        <details className={styles.dailyRecords}>
-          <summary>일별 기록 보기</summary>
-          <div className={styles.tableWrap}>
-            <table>
-              <thead>
-                <tr>
-                  <th>날짜</th>
-                  <th>방문자</th>
-                </tr>
-              </thead>
-              <tbody>
-                {series.map((day) => (
-                  <tr key={day.date}>
-                    <td>{day.date}</td>
-                    <td>
-                      {counts.has(day.date)
-                        ? `${day.count.toLocaleString("ko-KR")}명`
-                        : "집계 기록 없음"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      {days > 1 && (
+        <section className={styles.panel}>
+          <div className={styles.sectionHeader}>
+            <h2>일별 방문자</h2>
+            <span>
+              {dates[0]} ~ {today}
+            </span>
           </div>
-        </details>
-      </section>
+          {!visitors.length && (
+            <p className={styles.empty}>선택 기간에 수집된 방문 기록이 없습니다.</p>
+          )}
+          <div
+            className={styles.chart}
+            role="img"
+            aria-label={`최근 ${days}일 일별 방문자 추이. 합계 ${total}명. 상세 수치는 아래 일별 기록에서 확인할 수 있습니다.`}
+          >
+            {series.map((day) => (
+              <div
+                key={day.date}
+                className={styles.chartColumn}
+                title={`${day.date}: ${day.count}명`}
+              >
+                <div
+                  className={styles.chartBar}
+                  style={{ height: `${(day.count / peak) * 100}%` }}
+                />
+              </div>
+            ))}
+          </div>
+          <div className={styles.chartLabels}>
+            <span>{dates[0]}</span>
+            <span>{today}</span>
+          </div>
+          <details className={styles.dailyRecords}>
+            <summary>일별 기록 보기</summary>
+            <div className={styles.tableWrap}>
+              <table>
+                <thead>
+                  <tr>
+                    <th>날짜</th>
+                    <th>방문자</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {series.map((day) => (
+                    <tr key={day.date}>
+                      <td>{day.date}</td>
+                      <td>
+                        {counts.has(day.date)
+                          ? `${day.count.toLocaleString("ko-KR")}명`
+                          : "집계 기록 없음"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </section>
+      )}
       <p className={styles.hint}>
         유입 경로는 수집 기능 적용 이후의 하루 첫 방문만 집계합니다. 선택 기간 중 유입 정보가 기록된
         방문은 {trackedEntries.toLocaleString("ko-KR")}건입니다. 출처 정보가 전달되지 않거나 내부
