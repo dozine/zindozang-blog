@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import styles from "./admin.module.css";
+import styles from "../../components/admin/adminCommon.module.css";
 
 export default function AdminError({ reset }: { reset: () => void }) {
   return (

@@ -1,9 +1,10 @@
 "use client";
-import styles from "../../app/admin/admin.module.css";
+import styles from "./AdminTaxonomies.module.css";
+import sharedStyles from "../adminCommon.module.css";
 import { useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { getErrorMessage } from "@/lib/utils/error";
-import AdminMutationFeedback from "./AdminMutationFeedback";
+import AdminMutationFeedback from "../AdminMutationFeedback/AdminMutationFeedback";
 import type { AdminCategoryRow, AdminTagRow, AdminDeletion } from "@/types/admin";
 import { useAddCategory, useDeleteCategory } from "@/queries/category";
 import { useCreateTag, useDeleteTag } from "@/queries/tag";
@@ -90,9 +91,9 @@ export default function AdminTaxonomies({ categories, tags }: AdminTaxonomiesPro
 
   return (
     <>
-      <header className={styles.header}>
+      <header className={sharedStyles.header}>
         <div>
-          <p className={styles.eyebrow}>MY BLOG WORKSPACE</p>
+          <p className={sharedStyles.eyebrow}>MY BLOG WORKSPACE</p>
           <h1>카테고리·태그</h1>
           <p>글을 분류할 카테고리와 태그를 관리하세요.</p>
         </div>
@@ -105,9 +106,9 @@ export default function AdminTaxonomies({ categories, tags }: AdminTaxonomiesPro
         onConfirm={confirmDelete}
         onCancel={() => setDeletion(null)}
       />
-      <div className={styles.taxonomies}>
-        <section className={styles.panel} id="categories">
-          <div className={styles.sectionHeader}>
+      <div className={sharedStyles.taxonomies}>
+        <section className={sharedStyles.panel} id="categories">
+          <div className={sharedStyles.sectionHeader}>
             <h2>카테고리 관리</h2>
             <span>{categories.length}개</span>
           </div>
@@ -116,12 +117,12 @@ export default function AdminTaxonomies({ categories, tags }: AdminTaxonomiesPro
               이름
               <input name="title" required placeholder="예: Development" />
             </label>
-            <p className={styles.hint}>
+            <p className={sharedStyles.hint}>
               영문·숫자·공백·하이픈을 사용하세요. 주소는 이름에서 자동 생성됩니다.
             </p>
             <button disabled={pending}>카테고리 추가</button>
           </form>
-          <ul className={styles.items}>
+          <ul className={sharedStyles.items}>
             {categories.map((category) => (
               <li key={category.id}>
                 <div>
@@ -147,10 +148,10 @@ export default function AdminTaxonomies({ categories, tags }: AdminTaxonomiesPro
               </li>
             ))}
           </ul>
-          {!categories.length && <p className={styles.empty}>등록된 카테고리가 없습니다.</p>}
+          {!categories.length && <p className={sharedStyles.empty}>등록된 카테고리가 없습니다.</p>}
         </section>
-        <section className={styles.panel} id="tags">
-          <div className={styles.sectionHeader}>
+        <section className={sharedStyles.panel} id="tags">
+          <div className={sharedStyles.sectionHeader}>
             <h2>태그 관리</h2>
             <span>{tags.length}개</span>
           </div>
@@ -161,7 +162,7 @@ export default function AdminTaxonomies({ categories, tags }: AdminTaxonomiesPro
             </label>
             <button disabled={pending}>태그 추가</button>
           </form>
-          <ul className={styles.items}>
+          <ul className={sharedStyles.items}>
             {tags.map((tag) => (
               <li key={tag.id}>
                 <div>
@@ -184,7 +185,7 @@ export default function AdminTaxonomies({ categories, tags }: AdminTaxonomiesPro
               </li>
             ))}
           </ul>
-          {!tags.length && <p className={styles.empty}>등록된 태그가 없습니다.</p>}
+          {!tags.length && <p className={sharedStyles.empty}>등록된 태그가 없습니다.</p>}
         </section>
       </div>
     </>

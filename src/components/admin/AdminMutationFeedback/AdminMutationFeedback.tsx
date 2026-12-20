@@ -1,4 +1,5 @@
-import styles from "../../app/admin/admin.module.css";
+import styles from "./AdminMutationFeedback.module.css";
+import sharedStyles from "../adminCommon.module.css";
 import type { AdminDeletion } from "@/types/admin";
 
 interface AdminMutationFeedbackProps {
@@ -30,7 +31,7 @@ export default function AdminMutationFeedback({
         <section className={styles.confirm} role="region" aria-label="삭제 확인">
           <h2>“{deletion.label}” 삭제</h2>
           <p>{deletion.warning}</p>
-          <div className={styles.actions}>
+          <div className={sharedStyles.actions}>
             <button disabled={pending} onClick={onConfirm}>
               삭제 확인
             </button>

@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom";
 import { fireEvent, render, screen } from "@testing-library/react";
-import AdminSidebar from "@/components/admin/AdminSidebar";
+import AdminSidebar from "@/components/admin/AdminSidebar/AdminSidebar";
 
 jest.mock("next/navigation", () => ({ usePathname: () => "/admin/stats" }));
 jest.mock("@/components/themeToggle/ThemeToggle", () => () => null);

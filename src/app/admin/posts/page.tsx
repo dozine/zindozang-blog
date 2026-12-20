@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import AdminPosts from "@/components/admin/AdminPosts";
+import AdminPosts from "@/components/admin/AdminPosts/AdminPosts";
 import { getAdminPosts } from "@/lib/data/admin/posts";
 
 export const metadata: Metadata = {

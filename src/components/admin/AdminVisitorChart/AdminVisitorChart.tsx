@@ -1,4 +1,5 @@
-import styles from "../../app/admin/admin.module.css";
+import styles from "./AdminVisitorChart.module.css";
+import sharedStyles from "../adminCommon.module.css";
 import type { AdminDailyVisitor } from "@/types/admin";
 
 interface AdminVisitorChartProps {
@@ -23,14 +24,16 @@ export default function AdminVisitorChart({
   peak,
 }: AdminVisitorChartProps) {
   return (
-    <section className={styles.panel}>
-      <div className={styles.sectionHeader}>
+    <section className={sharedStyles.panel}>
+      <div className={sharedStyles.sectionHeader}>
         <h2>일별 방문자</h2>
         <span>
           {dates[0]} ~ {today}
         </span>
       </div>
-      {!visitors.length && <p className={styles.empty}>선택 기간에 수집된 방문 기록이 없습니다.</p>}
+      {!visitors.length && (
+        <p className={sharedStyles.empty}>선택 기간에 수집된 방문 기록이 없습니다.</p>
+      )}
       <div
         className={styles.chart}
         role="img"
@@ -48,7 +51,7 @@ export default function AdminVisitorChart({
       </div>
       <details className={styles.dailyRecords}>
         <summary>일별 기록 보기</summary>
-        <div className={styles.tableWrap}>
+        <div className={sharedStyles.tableWrap}>
           <table>
             <thead>
               <tr>

@@ -2,8 +2,8 @@ import "@testing-library/jest-dom";
 import { act, fireEvent, render as renderView, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
-import AdminPosts from "@/components/admin/AdminPosts";
-import AdminTaxonomies from "@/components/admin/AdminTaxonomies";
+import AdminPosts from "@/components/admin/AdminPosts/AdminPosts";
+import AdminTaxonomies from "@/components/admin/AdminTaxonomies/AdminTaxonomies";
 
 const mockRefresh = jest.fn();
 const mockInvalidate = jest.fn().mockResolvedValue(undefined);

@@ -7,8 +7,14 @@ import StatsPage from "@/app/admin/stats/page";
 import TaxonomiesPage from "@/app/admin/taxonomies/page";
 
 jest.mock("@/server/auth/session", () => ({ getAuthSession: jest.fn() }));
-jest.mock("@/components/admin/AdminPosts", () => ({ __esModule: true, default: () => null }));
-jest.mock("@/components/admin/AdminTaxonomies", () => ({ __esModule: true, default: () => null }));
+jest.mock("@/components/admin/AdminPosts/AdminPosts", () => ({
+  __esModule: true,
+  default: () => null,
+}));
+jest.mock("@/components/admin/AdminTaxonomies/AdminTaxonomies", () => ({
+  __esModule: true,
+  default: () => null,
+}));
 jest.mock("next/navigation", () => ({
   redirect: jest.fn(() => {
     throw new Error("redirect");

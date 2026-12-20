@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
-import styles from "../../app/admin/admin.module.css";
+import styles from "./AdminPosts.module.css";
+import sharedStyles from "../adminCommon.module.css";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { getErrorMessage } from "@/lib/utils/error";
-import AdminMutationFeedback from "./AdminMutationFeedback";
+import AdminMutationFeedback from "../AdminMutationFeedback/AdminMutationFeedback";
 import { useDeletePost } from "@/queries/post";
 import type { AdminPostRow, AdminPostFilters, AdminDeletion } from "@/types/admin";
 import { useDeleteDraft } from "@/queries/draft";
@@ -44,13 +45,13 @@ export default function AdminPosts({ posts, filters }: AdminPostsProps) {
   }
   return (
     <>
-      <header className={styles.header}>
+      <header className={sharedStyles.header}>
         <div>
-          <p className={styles.eyebrow}>MY BLOG WORKSPACE</p>
+          <p className={sharedStyles.eyebrow}>MY BLOG WORKSPACE</p>
           <h1>포스트 관리</h1>
           <p>글을 검색하고 발행 상태와 초안을 관리하세요.</p>
         </div>
-        <Link href="/write" className={styles.primary}>
+        <Link href="/write" className={sharedStyles.primary}>
           Write
         </Link>
       </header>
@@ -62,8 +63,8 @@ export default function AdminPosts({ posts, filters }: AdminPostsProps) {
         onConfirm={confirmDelete}
         onCancel={() => setDeletion(null)}
       />
-      <section className={styles.panel} id="posts">
-        <div className={styles.sectionHeader}>
+      <section className={sharedStyles.panel} id="posts">
+        <div className={sharedStyles.sectionHeader}>
           <h2>포스트 관리</h2>
           <span>검색 결과 {filters.count}개</span>
         </div>
@@ -88,7 +89,7 @@ export default function AdminPosts({ posts, filters }: AdminPostsProps) {
           </select>
           <button type="submit">검색</button>
         </form>
-        <div className={styles.tableWrap}>
+        <div className={sharedStyles.tableWrap}>
           <table>
             <thead>
               <tr>
@@ -114,7 +115,7 @@ export default function AdminPosts({ posts, filters }: AdminPostsProps) {
                       </Link>
                     </td>
                     <td>
-                      <span className={draft ? styles.draft : styles.badge}>
+                      <span className={draft ? sharedStyles.draft : sharedStyles.badge}>
                         {draft ? "임시저장" : post.isPublished ? "공개" : "비공개"}
                       </span>
                     </td>
@@ -126,7 +127,7 @@ export default function AdminPosts({ posts, filters }: AdminPostsProps) {
                       })}
                     </td>
                     <td>
-                      <div className={styles.actions}>
+                      <div className={sharedStyles.actions}>
                         <Link href={editUrl}>{draft ? "이어쓰기" : "수정"}</Link>
                         <button
                           disabled={pending}
@@ -157,7 +158,7 @@ export default function AdminPosts({ posts, filters }: AdminPostsProps) {
               })}
               {posts.length === 0 && (
                 <tr>
-                  <td colSpan={6} className={styles.empty}>
+                  <td colSpan={6} className={sharedStyles.empty}>
                     조건에 맞는 글이 없습니다.
                   </td>
                 </tr>

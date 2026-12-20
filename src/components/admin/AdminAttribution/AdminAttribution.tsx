@@ -1,4 +1,5 @@
-import styles from "../../app/admin/admin.module.css";
+import styles from "./AdminAttribution.module.css";
+import sharedStyles from "../adminCommon.module.css";
 import { DIRECT_SOURCE } from "@/lib/utils/visitorAttribution";
 import type { AdminVisitorSource, AdminLandingPage } from "@/types/admin";
 
@@ -15,18 +16,18 @@ export default function AdminAttribution({
 }: AdminAttributionProps) {
   return (
     <>
-      <p className={styles.hint}>
+      <p className={sharedStyles.hint}>
         유입 경로는 수집 기능 적용 이후의 하루 첫 방문만 집계합니다. 선택 기간 중 유입 정보가 기록된
         방문은 {trackedEntries.toLocaleString("ko-KR")}건입니다. 출처 정보가 전달되지 않거나 내부
         페이지에서 들어오면 직접 방문·출처 불명으로 표시합니다.
       </p>
-      <div className={styles.taxonomies}>
-        <section className={styles.panel}>
-          <div className={styles.sectionHeader}>
+      <div className={sharedStyles.taxonomies}>
+        <section className={sharedStyles.panel}>
+          <div className={sharedStyles.sectionHeader}>
             <h2>유입 사이트</h2>
             <span>선택 기간 · 상위 10개</span>
           </div>
-          <div className={styles.tableWrap}>
+          <div className={sharedStyles.tableWrap}>
             <table>
               <thead>
                 <tr>
@@ -47,7 +48,7 @@ export default function AdminAttribution({
                 ))}
                 {!sources.length && (
                   <tr>
-                    <td colSpan={3} className={styles.empty}>
+                    <td colSpan={3} className={sharedStyles.empty}>
                       아직 수집된 유입 정보가 없습니다.
                     </td>
                   </tr>
@@ -56,12 +57,12 @@ export default function AdminAttribution({
             </table>
           </div>
         </section>
-        <section className={styles.panel}>
-          <div className={styles.sectionHeader}>
+        <section className={sharedStyles.panel}>
+          <div className={sharedStyles.sectionHeader}>
             <h2>첫 방문 페이지</h2>
             <span>선택 기간 · 상위 10개</span>
           </div>
-          <div className={styles.tableWrap}>
+          <div className={sharedStyles.tableWrap}>
             <table>
               <thead>
                 <tr>
@@ -78,7 +79,7 @@ export default function AdminAttribution({
                 ))}
                 {!landingPages.length && (
                   <tr>
-                    <td colSpan={2} className={styles.empty}>
+                    <td colSpan={2} className={sharedStyles.empty}>
                       아직 수집된 첫 방문 페이지가 없습니다.
                     </td>
                   </tr>

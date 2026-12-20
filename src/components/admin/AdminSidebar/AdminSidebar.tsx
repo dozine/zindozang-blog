@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { FiGrid, FiFileText, FiBarChart2, FiFolder, FiHome } from "react-icons/fi";
 import ThemeToggle from "@/components/themeToggle/ThemeToggle";
 import navbarStyles from "@/components/navbar/navbar.module.css";
-import styles from "../../app/admin/admin.module.css";
+import styles from "./AdminSidebar.module.css";
 
 const links = [
   { href: "/admin", label: "대시보드", icon: FiGrid },

@@ -1,0 +1,33 @@
+.chart {
+  height: 220px;
+  display: flex;
+  align-items: stretch;
+  gap: clamp(2px, 0.5vw, 8px);
+  border-bottom: 1px solid var(--softTextColor);
+  padding: 16px 0 0;
+}
+.chartColumn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+}
+.chartBar {
+  width: 100%;
+  background: #e07040;
+  border-radius: 4px 4px 0 0;
+}
+.chartLabels {
+  display: flex;
+  justify-content: space-between;
+  color: var(--softTextColor);
+  font-size: 0.8125rem;
+  margin-top: 12px;
+}
+.dailyRecords {
+  margin-top: 24px;
+}
+.dailyRecords summary {
+  cursor: pointer;
+  padding: 8px 0;
+}

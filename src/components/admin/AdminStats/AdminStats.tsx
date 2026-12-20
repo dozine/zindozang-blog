@@ -1,7 +1,8 @@
 import Link from "next/link";
-import styles from "../../app/admin/admin.module.css";
-import AdminVisitorChart from "./AdminVisitorChart";
-import AdminAttribution from "./AdminAttribution";
+import styles from "./AdminStats.module.css";
+import sharedStyles from "../adminCommon.module.css";
+import AdminVisitorChart from "../AdminVisitorChart/AdminVisitorChart";
+import AdminAttribution from "../AdminAttribution/AdminAttribution";
 import type {
   AdminDailyVisitor,
   AdminPopularPost,
@@ -42,9 +43,9 @@ export default function AdminStats({
 }: AdminStatsProps) {
   return (
     <>
-      <header className={styles.header}>
+      <header className={sharedStyles.header}>
         <div>
-          <p className={styles.eyebrow}>BLOG ANALYTICS</p>
+          <p className={sharedStyles.eyebrow}>BLOG ANALYTICS</p>
           <h1>통계</h1>
           <p>일별 방문 추이와 조회수가 높은 공개 글을 확인하세요.</p>
         </div>
@@ -60,7 +61,7 @@ export default function AdminStats({
           ))}
         </nav>
       </header>
-      <div className={styles.stats}>
+      <div className={sharedStyles.stats}>
         {[
           ["기간 방문자 합계", total],
           ["일평균 방문자", Math.round((total / days) * 10) / 10],
@@ -72,7 +73,7 @@ export default function AdminStats({
           </article>
         ))}
       </div>
-      <p className={styles.hint}>
+      <p className={sharedStyles.hint}>
         한국 시간 기준 · 방문자는 기존 쿠키 기반 집계로, 기간 합계는 일별 수의 합입니다. 글 조회수는
         선택 기간과 관계없는 누적 값입니다.
       </p>
@@ -93,12 +94,12 @@ export default function AdminStats({
         landingPages={landingPages}
         trackedEntries={trackedEntries}
       />
-      <section className={`${styles.panel} ${styles.popularPosts}`}>
-        <div className={styles.sectionHeader}>
+      <section className={`${sharedStyles.panel} ${styles.popularPosts}`}>
+        <div className={sharedStyles.sectionHeader}>
           <h2>인기 글</h2>
           <span>공개 글 · 누적 조회수 순</span>
         </div>
-        <ol className={styles.items}>
+        <ol className={sharedStyles.items}>
           {popular.map((post) => (
             <li key={post.id}>
               <Link href={`/posts/${encodeURIComponent(post.slug)}`}>{post.title}</Link>
@@ -106,7 +107,7 @@ export default function AdminStats({
             </li>
           ))}
         </ol>
-        {!popular.length && <p className={styles.empty}>공개된 글이 없습니다.</p>}
+        {!popular.length && <p className={sharedStyles.empty}>공개된 글이 없습니다.</p>}
       </section>
     </>
   );

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import styles from "../../app/admin/admin.module.css";
+import styles from "./AdminOverview.module.css";
+import sharedStyles from "../adminCommon.module.css";
 import type { AdminRecentPost } from "@/types/admin";
 
 interface AdminOverviewProps {
@@ -21,17 +22,17 @@ export default function AdminOverview({
 }: AdminOverviewProps) {
   return (
     <>
-      <header className={styles.header}>
+      <header className={sharedStyles.header}>
         <div>
-          <p className={styles.eyebrow}>MY BLOG WORKSPACE</p>
+          <p className={sharedStyles.eyebrow}>MY BLOG WORKSPACE</p>
           <h1>대시보드</h1>
           <p>블로그 현황과 최근 작업한 글을 확인하세요.</p>
         </div>
-        <Link href="/write" className={styles.primary}>
+        <Link href="/write" className={sharedStyles.primary}>
           Write
         </Link>
       </header>
-      <div className={styles.stats}>
+      <div className={sharedStyles.stats}>
         {[
           ["오늘 방문자", todayVisitors],
           ["누적 방문자", totalVisitors],
@@ -45,13 +46,13 @@ export default function AdminOverview({
           </article>
         ))}
       </div>
-      <p className={styles.hint}>오늘 방문자는 한국 시간 기준입니다.</p>
-      <section className={styles.panel}>
-        <div className={styles.sectionHeader}>
+      <p className={sharedStyles.hint}>오늘 방문자는 한국 시간 기준입니다.</p>
+      <section className={sharedStyles.panel}>
+        <div className={sharedStyles.sectionHeader}>
           <h2>최근 작업한 글</h2>
           <Link href="/admin/posts">글 전체 보기</Link>
         </div>
-        <ul className={styles.items}>
+        <ul className={sharedStyles.items}>
           {recent.map((post) => (
             <li key={post.id}>
               <div className={styles.recentTitle}>
@@ -70,13 +71,13 @@ export default function AdminOverview({
                   </time>
                 )}
               </div>
-              <span className={post.status === "DRAFT" ? styles.draft : styles.badge}>
+              <span className={post.status === "DRAFT" ? sharedStyles.draft : sharedStyles.badge}>
                 {post.status === "DRAFT" ? "임시저장" : post.isPublished ? "공개" : "비공개"}
               </span>
             </li>
           ))}
         </ul>
-        {!recent.length && <p className={styles.empty}>아직 작성한 글이 없습니다.</p>}
+        {!recent.length && <p className={sharedStyles.empty}>아직 작성한 글이 없습니다.</p>}
       </section>
       <div className={styles.quickLinks}>
         <Link href="/admin/stats">
