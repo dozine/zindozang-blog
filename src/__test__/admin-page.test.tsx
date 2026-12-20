@@ -7,7 +7,8 @@ import StatsPage from "@/app/admin/stats/page";
 import TaxonomiesPage from "@/app/admin/taxonomies/page";
 
 jest.mock("@/server/auth/session", () => ({ getAuthSession: jest.fn() }));
-jest.mock("@/app/admin/AdminDashboard", () => ({ __esModule: true, default: () => null }));
+jest.mock("@/components/admin/AdminPosts", () => ({ __esModule: true, default: () => null }));
+jest.mock("@/components/admin/AdminTaxonomies", () => ({ __esModule: true, default: () => null }));
 jest.mock("next/navigation", () => ({
   redirect: jest.fn(() => {
     throw new Error("redirect");
@@ -103,4 +104,22 @@ test("분리한 모든 화면에서 비로그인 데이터 조회를 차단한�
   }
   expect(prisma.post.findMany).not.toHaveBeenCalled();
   expect(prisma.category.findMany).not.toHaveBeenCalled();
+});
+
+test("분리한 모든 화면에서 다른 계정의 데이터 조회를 차단한다", async () => {
+  auth.mockResolvedValue({ user: { email: "other@example.test" }, expires: "2099-01-01" });
+  for (const renderPage of [
+    () => AdminPage({ searchParams: Promise.resolve({}) }),
+    () => OverviewPage(),
+    () => StatsPage({ searchParams: Promise.resolve({}) }),
+    () => TaxonomiesPage(),
+  ]) {
+    await expect(renderPage()).rejects.toThrow("not-found");
+  }
+  expect(prisma.post.count).not.toHaveBeenCalled();
+  expect(prisma.post.findMany).not.toHaveBeenCalled();
+  expect(prisma.category.findMany).not.toHaveBeenCalled();
+  expect(prisma.tag.findMany).not.toHaveBeenCalled();
+  expect(prisma.visitor.findUnique).not.toHaveBeenCalled();
+  expect(prisma.siteStats.findUnique).not.toHaveBeenCalled();
 });
