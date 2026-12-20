@@ -23,6 +23,7 @@ const post = {
 const tx = {
   post: { update: jest.fn(), findUnique: jest.fn() },
   category: { findUnique: jest.fn() },
+  tag: { findMany: jest.fn() },
   postTag: { create: jest.fn(), deleteMany: jest.fn() },
 };
 const input = { title: "Title", desc: "Body", catSlug: "new", tags: ["tag-1"] };
@@ -43,6 +44,7 @@ beforeEach(() => {
       (callback as (client: typeof tx) => Promise<unknown>)(tx)
     );
   tx.category.findUnique.mockResolvedValue({ slug: "new" });
+  tx.tag.findMany.mockResolvedValue([{ id: "tag-1" }]);
   tx.post.findUnique.mockResolvedValue({ ...post, tags: [], user: { id: "user-1" } });
 });
 

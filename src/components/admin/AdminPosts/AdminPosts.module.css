@@ -1,0 +1,38 @@
+.filters {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+.filters input {
+  flex: 1;
+}
+.postTitle {
+  font-weight: 600;
+  display: block;
+  min-width: 160px;
+  overflow-wrap: anywhere;
+}
+.postTitle:hover {
+  text-decoration: underline;
+}
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 24px;
+  padding-top: 24px;
+  font-size: 0.875rem;
+}
+.pagination a {
+  padding: 8px 12px;
+  background: var(--softBg);
+  border-radius: 6px;
+}
+@media (max-width: 768px) {
+  .filters {
+    flex-wrap: wrap;
+  }
+  .filters input {
+    flex-basis: 100%;
+  }
+}

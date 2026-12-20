@@ -2,6 +2,7 @@ import { normalizePostSlug } from "@/lib/utils/slug";
 import { DEFAULT_POST_FONT, POST_PER_PAGE } from "@/lib/constants/post";
 import { z } from "zod";
 import { requiredText } from "./common";
+import { createPageQuerySchema } from "./pagination";
 import { tagResponseSchema } from "./tag";
 
 export const postFontSchema = z.enum([
@@ -86,16 +87,4 @@ export const postListResponseSchema = z.object({
 export const deletePostResponseSchema = z.object({ message: z.string() });
 
 /** MongoDB skip에 전달할 수 있는 범위의 양의 정수 페이지만 허용한다. */
-export const postListQuerySchema = z.object({
-  page: z
-    .string()
-    .regex(/^[1-9]\d*$/)
-    .transform(Number)
-    .pipe(
-      z
-        .number()
-        .int()
-        .min(1)
-        .max(Math.floor(2_147_483_647 / POST_PER_PAGE) + 1)
-    ),
-});
+export const postListQuerySchema = createPageQuerySchema(POST_PER_PAGE);

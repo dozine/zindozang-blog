@@ -26,6 +26,26 @@ beforeEach(() => {
   (prisma.visitorAttribution.aggregate as jest.Mock).mockResolvedValue({ _sum: { count: 0 } });
 });
 afterEach(() => jest.useRealTimers());
+test("오늘을 선택하면 한국 시간 기준 당일 방문자와 유입 정보만 조회한다", async () => {
+  const markup = renderToStaticMarkup(
+    await StatsPage({ searchParams: Promise.resolve({ days: "1" }) })
+  );
+  const where = { date: { gte: "2027-01-01", lte: "2027-01-01" } };
+  expect(prisma.visitor.findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
+  expect(prisma.visitorAttribution.groupBy).toHaveBeenCalledWith(
+    expect.objectContaining({ by: ["source"], where })
+  );
+  expect(prisma.visitorAttribution.groupBy).toHaveBeenCalledWith(
+    expect.objectContaining({ by: ["landingPath"], where })
+  );
+  expect(prisma.visitorAttribution.aggregate).toHaveBeenCalledWith(
+    expect.objectContaining({ where })
+  );
+  expect(markup).toContain('<a aria-current="page" href="/admin/stats?days=1">오늘</a>');
+  expect(markup).toContain("<strong>7</strong>");
+  expect(markup).not.toContain('role="img"');
+  expect(markup).not.toContain("시간별");
+});
 test("한국 시간의 연도 경계를 넘는 기간을 조회하고 빈 날짜도 표시한다", async () => {
   const markup = renderToStaticMarkup(
     await StatsPage({ searchParams: Promise.resolve({ days: "7" }) })

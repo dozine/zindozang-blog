@@ -2,7 +2,7 @@ import { z } from "zod";
 import { requiredText } from "./common";
 
 export const createTagSchema = z.object({
-  name: requiredText("태그 이름을 입력해주세요."),
+  name: requiredText("태그 이름을 입력해주세요.").transform((name) => name.trim()),
 });
 
 export const tagByIdSchema = z.object({

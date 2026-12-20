@@ -1,3 +1,4 @@
+import { POST_PER_PAGE } from "@/lib/constants/post";
 import React from "react";
 import styles from "./cardList.module.css";
 import Pagination from "../pagination/Pagination";
@@ -11,16 +12,14 @@ interface CardListProps {
   tags?: string | string[];
 }
 
-const POSTS_PER_PAGE = 12;
-
 const CardList = async ({ page, cat, tags }: CardListProps) => {
-  const data = await getPosts({ page, cat, tags, postPerPage: POSTS_PER_PAGE });
+  const data = await getPosts({ page, cat, tags, postPerPage: POST_PER_PAGE });
   if (!data) {
     return <p>포스트를 불러오는 데 실패했습니다.</p>;
   }
   const posts: PostView[] = data.posts || [];
   const count: number = data.count || 0;
-  const totalPages = Math.max(1, Math.ceil(count / POSTS_PER_PAGE));
+  const totalPages = Math.max(1, Math.ceil(count / POST_PER_PAGE));
 
   return (
     <div className={styles.container}>

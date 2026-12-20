@@ -1,3 +1,4 @@
+import { validatePostRelations } from "@/server/posts/postService";
 import {
   findDraftsByAuthor,
   findDraftById,
@@ -42,6 +43,11 @@ export async function saveDraft(
     isPublished: content.isPublished,
   };
   const post = await prisma.$transaction(async (tx) => {
+    const tagIds = await validatePostRelations(
+      tx,
+      data.catSlug,
+      content.tags.map((tag) => tag.id)
+    );
     let postId = id;
     if (postId) {
       const claimed = await updateDraftVersion(tx, postId, email, updatedAt ?? null, data);
@@ -50,11 +56,7 @@ export async function saveDraft(
       const created = await insertDraft(tx, email, `draft-${randomUUID()}`, data);
       postId = created.id;
     }
-    await replaceDraftTags(
-      tx,
-      postId,
-      content.tags.map((tag) => tag.id)
-    );
+    await replaceDraftTags(tx, postId, tagIds);
     return findSavedDraft(tx, postId);
   });
   return post;
@@ -89,6 +91,7 @@ export async function publishDraft(
 ): Promise<PostData> {
   requireAdmin(email);
   const post = await prisma.$transaction(async (tx) => {
+    const tagIds = await validatePostRelations(tx, body.catSlug, body.tags);
     const previous = body.slug === undefined ? await findDraftSlug(tx, id, email) : null;
     const slug =
       resolvePostSlug(body.title, body.slug ?? previous?.draftSlug) || `post-${randomUUID()}`;
@@ -103,7 +106,7 @@ export async function publishDraft(
       isPublished: body.isPublished ?? false,
     });
     if (result.count !== 1) throw new ServerError("DRAFT_CONFLICT");
-    await replaceDraftTags(tx, id, body.tags ?? []);
+    await replaceDraftTags(tx, id, tagIds);
     return findPublishedDraft(tx, id);
   });
   return { ...post, tags: post.tags.map((relation) => relation.tag) };

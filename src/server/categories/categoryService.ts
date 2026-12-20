@@ -1,9 +1,11 @@
+import { createCategorySchema } from "@/lib/zod/category";
 import { requireAdmin } from "@/server/auth";
 import prisma from "@/lib/db/prisma";
 import { ServerError } from "@/server/errors/serverError";
 import type { CreateCategoryRequest } from "@/types/api/category";
 import type { Category } from "@prisma/client";
 import {
+  findAllCategoriesWithPostCount,
   findAllCategories,
   findCategoryBySlug,
   findCategoryById,
@@ -21,7 +23,13 @@ export async function createCategory(
   email?: string | null
 ): Promise<Category> {
   requireAdmin(email);
-  const { slug, title, img } = input;
+  const parsed = createCategorySchema.safeParse(input);
+  if (!parsed.success) throw new ServerError("INVALID_REQUEST");
+  const { title, img } = parsed.data;
+  const slug = title
+    .toLowerCase()
+    .replace(/[ -]+/g, "-")
+    .replace(/^-+|-+$/g, "");
   const existing = await findCategoryBySlug(slug);
   if (existing) throw new ServerError("CATEGORY_ALREADY_EXISTS");
 
@@ -38,4 +46,8 @@ export async function deleteCategory(id: string, email?: string | null): Promise
     await clearCategoryFromPosts(tx, category.slug);
     return removeCategory(tx, id);
   });
+}
+
+export async function listCategoriesWithPostCount() {
+  return findAllCategoriesWithPostCount();
 }

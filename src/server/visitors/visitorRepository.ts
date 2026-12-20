@@ -38,3 +38,38 @@ export function incrementVisitorAttribution(
     create: { date, ...attribution, count: 1 },
   });
 }
+
+export function findVisitorsInRange(startDate: string, endDate: string) {
+  return prisma.visitor.findMany({
+    where: { date: { gte: startDate, lte: endDate } },
+    orderBy: { date: "asc" },
+    select: { date: true, count: true },
+  });
+}
+
+export function findVisitorSources(startDate: string, endDate: string) {
+  return prisma.visitorAttribution.groupBy({
+    by: ["source"],
+    where: { date: { gte: startDate, lte: endDate } },
+    _sum: { count: true },
+    orderBy: [{ _sum: { count: "desc" } }, { source: "asc" }],
+    take: 10,
+  });
+}
+
+export function findVisitorLandingPages(startDate: string, endDate: string) {
+  return prisma.visitorAttribution.groupBy({
+    by: ["landingPath"],
+    where: { date: { gte: startDate, lte: endDate } },
+    _sum: { count: true },
+    orderBy: [{ _sum: { count: "desc" } }, { landingPath: "asc" }],
+    take: 10,
+  });
+}
+
+export function sumAttributedVisitors(startDate: string, endDate: string) {
+  return prisma.visitorAttribution.aggregate({
+    where: { date: { gte: startDate, lte: endDate } },
+    _sum: { count: true },
+  });
+}

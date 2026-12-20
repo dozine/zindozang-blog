@@ -1,0 +1,30 @@
+.confirm h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.notice,
+.error {
+  padding: 16px;
+  background: var(--softBg);
+  margin-bottom: 16px;
+  border-left: 4px solid var(--textColor);
+  overflow-wrap: anywhere;
+}
+.error {
+  border-color: #d94e4e;
+}
+.confirm {
+  position: sticky;
+  top: 12px;
+  z-index: 10;
+  padding: 24px;
+  background: var(--bg);
+  border: 2px solid var(--textColor);
+  border-radius: 12px;
+  margin-bottom: 24px;
+  box-shadow: 0 8px 30px #0002;
+}
+.confirm p {
+  margin: 12px 0 20px;
+  line-height: 1.6;
+}

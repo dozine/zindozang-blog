@@ -27,3 +27,10 @@ export function clearCategoryFromPosts(tx: Prisma.TransactionClient, slug: strin
 export function removeCategory(tx: Prisma.TransactionClient, id: string): Promise<Category> {
   return tx.category.delete({ where: { id } });
 }
+
+export function findAllCategoriesWithPostCount() {
+  return prisma.category.findMany({
+    orderBy: { title: "asc" },
+    include: { _count: { select: { Posts: true } } },
+  });
+}

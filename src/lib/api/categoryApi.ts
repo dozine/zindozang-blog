@@ -1,5 +1,9 @@
 import { API_ENDPOINTS } from "@/lib/api/endpoints";
-import { categoryListResponseSchema, createCategoryResponseSchema } from "@/lib/zod/category";
+import {
+  categoryTitleSchema,
+  categoryListResponseSchema,
+  createCategoryResponseSchema,
+} from "@/lib/zod/category";
 import { parseApiResponse, readApiError } from "@/lib/zod/response";
 import { getErrorMessage } from "@/lib/utils/error";
 import type {
@@ -29,19 +33,13 @@ export async function fetchCategories(): Promise<CategoryListResponse> {
 }
 
 export async function addCategory(title: string): Promise<CategoryResult> {
-  const slug = title
-    .toLowerCase()
-    .trim()
-    .replace(/[^\w\s-]/g, "")
-    .replace(/[\s_-]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-
-  if (!title || !slug) {
-    return { success: false, error: "카테고리 이름을 입력해주세요." };
+  const parsed = categoryTitleSchema.safeParse(title);
+  if (!parsed.success) {
+    return { success: false, error: parsed.error.issues[0].message };
   }
 
   try {
-    const body: CreateCategoryRequest = { title, slug };
+    const body: CreateCategoryRequest = { title: parsed.data };
     const res = await fetch(API_ENDPOINTS.categories.list, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

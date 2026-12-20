@@ -125,6 +125,10 @@ afterEach(() => {
 beforeEach(() => {
   process.env.MYEMAIL = "admin@example.test";
   jest.resetAllMocks();
+  db.category.findUnique.mockResolvedValue(category);
+  db.tag.findMany.mockImplementation(async ({ where }) =>
+    where.id.in.map((id: string) => ({ id }))
+  );
   jest
     .mocked(getAuthSession)
     .mockResolvedValue({ user: { email: author.email }, expires: "2099-01-01" });
@@ -194,7 +198,7 @@ test("tag list, duplicate response and detail expose only declared fields", asyn
   db.tag.findUnique
     .mockResolvedValueOnce(tag)
     .mockResolvedValueOnce({ ...tag, posts: [{ ...relation, post }] });
-  const duplicate = await createTag(request("POST", { name: "React" }));
+  const duplicate = await createTag(request("POST", { name: " React " }));
   expect(duplicate.status).toBe(409);
   expect(await duplicate.json()).toEqual({
     code: "TAG_ALREADY_EXISTS",
@@ -453,7 +457,7 @@ test("글 수정 시 선택한 카테고리를 연결한다", async () => {
 });
 
 test("기존 미분류 slug도 일반 카테고리로 생성할 수 있다", async () => {
-  const other = { ...category, slug: "uncategorized", title: "Other" };
+  const other = { ...category, slug: "uncategorized", title: "Uncategorized" };
   db.category.findUnique.mockResolvedValue(null);
   db.category.create.mockResolvedValue(other);
 
@@ -765,14 +769,14 @@ test.each(["", "abc", "2abc", "0", "-1", "1.5", "1e2", " 2", "9007199254740992",
 test.each([
   ["", 0],
   ["?page=1", 0],
-  ["?page=2", 10],
-  ["?page=214748365", 2147483640],
+  ["?page=2", 12],
+  ["?page=178956971", 2147483640],
 ] as const)("유효한 페이지는 올바른 skip으로 조회한다: %s", async (query, skip) => {
   db.post.findMany.mockResolvedValue([]);
   db.post.count.mockResolvedValue(0);
   const response = await listPosts(new NextRequest(`http://localhost/api/posts${query}`));
   expect(response.status).toBe(200);
-  expect(db.post.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip, take: 10 }));
+  expect(db.post.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip, take: 12 }));
 });
 
 test("글 수정 시 없는 카테고리는 게시글 없음과 구분한다", async () => {
@@ -811,7 +815,7 @@ test("카테고리가 있어도 수정 도중 게시글이 사라지면 게시�
   });
 });
 
-test("분류를 유지하거나 해제할 때는 카테고리 조회가 필요 없다", async () => {
+test("분류를 유지할 때는 존재 여부를 확인하고 해제할 때는 조회하지 않는다", async () => {
   db.post.findUnique.mockResolvedValue(fullPost);
   db.post.update.mockResolvedValue(post);
   for (const catSlug of [undefined, post.catSlug, null]) {
@@ -821,7 +825,8 @@ test("분류를 유지하거나 해제할 때는 카테고리 조회가 필요 �
     );
     expect(response.status).toBe(200);
   }
-  expect(db.category.findUnique).not.toHaveBeenCalled();
+  expect(db.category.findUnique).toHaveBeenCalledTimes(2);
+  expect(db.category.findUnique).toHaveBeenCalledWith({ where: { slug: post.catSlug } });
 });
 
 test.each([null, author.email, "reader@example.test"])(

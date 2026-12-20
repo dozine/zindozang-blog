@@ -1,5 +1,9 @@
 import {
   findVisitorsByDate,
+  findVisitorsInRange,
+  findVisitorSources,
+  findVisitorLandingPages,
+  sumAttributedVisitors,
   findSiteStats,
   incrementDailyVisitors,
   incrementTotalVisitors,
@@ -65,4 +69,22 @@ export async function trackVisitor(
   );
 
   return result;
+}
+
+export async function getVisitorPeriodStats(startDate: string, endDate: string) {
+  const [visitors, sources, landingPages, attributionTotal] = await Promise.all([
+    findVisitorsInRange(startDate, endDate),
+    findVisitorSources(startDate, endDate),
+    findVisitorLandingPages(startDate, endDate),
+    sumAttributedVisitors(startDate, endDate),
+  ]);
+  return {
+    visitors,
+    sources: sources.map((row) => ({ source: row.source, count: row._sum.count ?? 0 })),
+    landingPages: landingPages.map((row) => ({
+      landingPath: row.landingPath,
+      count: row._sum.count ?? 0,
+    })),
+    trackedEntries: attributionTotal._sum.count ?? 0,
+  };
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { categoryTitleSchema } from "@/lib/zod/category";
 import { getErrorMessage } from "@/lib/utils/error";
 import { useState, useEffect, useCallback } from "react";
 import { useAddCategory } from "@/queries/category";
@@ -24,15 +25,15 @@ export function useAddCategoryModal({ onSuccess, onClose, isOpen }: UseAddCatego
   }, [isOpen, reset]);
 
   const handleSubmit = useCallback(async (): Promise<void> => {
-    const trimmedTitle = title.trim();
-    if (trimmedTitle === "") {
-      setLocalError("카테고리 이름을 입력해주세요.");
+    const parsed = categoryTitleSchema.safeParse(title);
+    if (!parsed.success) {
+      setLocalError(parsed.error.issues[0].message);
       return;
     }
     setLocalError(null);
 
     try {
-      await addCategory(trimmedTitle);
+      await addCategory(parsed.data);
     } catch {
       return;
     }
