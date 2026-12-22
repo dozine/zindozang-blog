@@ -5,7 +5,7 @@ import styles from "./tagsPage.module.css";
 import CardList from "@/components/cardList/CardList";
 import TagsPageClient from "./tagsPageClient";
 import { getAllTags } from "@/lib/data/tag";
-import type { TagWithPostCount } from "@/types/tag";
+import { getPosts } from "@/lib/data/post";
 const pageQuerySchema = createPageQuerySchema(POST_PER_PAGE);
 
 const TagsPage = async ({
@@ -18,12 +18,19 @@ const TagsPage = async ({
   if (!parsed.success) notFound();
   const { page } = parsed.data;
   const selectedTags = params.tags?.split(".").filter(Boolean) || [];
-  const allTags: TagWithPostCount[] = await getAllTags();
+  const [allTags, data] = await Promise.all([
+    getAllTags(),
+    getPosts({ page, tags: selectedTags, postPerPage: POST_PER_PAGE }),
+  ]);
   return (
     <div className={styles.container}>
       <TagsPageClient selectedTags={selectedTags} allTags={allTags} />
       <div className={styles.content}>
-        <CardList page={page} tags={selectedTags} />
+        {data ? (
+          <CardList page={page} posts={data.posts} count={data.count} />
+        ) : (
+          <p>포스트를 불러오는 데 실패했습니다.</p>
+        )}
       </div>
     </div>
   );
