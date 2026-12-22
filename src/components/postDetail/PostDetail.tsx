@@ -4,20 +4,20 @@ import React, { useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import PostDeleteModal from "@/components/modal/postModal/PostDeleteModal";
-import styles from "./singlePage.module.css";
+import styles from "./postDetail.module.css";
 import type { PostDetailView } from "@/types/post";
 import { FaEllipsisH, FaEye } from "react-icons/fa";
 import { usePostActions } from "@/hooks/post/usePostAction";
 import { useUtterances } from "@/hooks/useUtterances";
 import PostContent from "@/components/post/PostContent";
 
-export interface SinglePageClientProps {
+export interface PostDetailProps {
   data: PostDetailView;
   slug: string;
 }
 const UTTERANCES_REPO = "dozine/blog-comments";
 
-const SinglePageClient = ({ data, slug }: SinglePageClientProps) => {
+const PostDetail = ({ data, slug }: PostDetailProps) => {
   const router = useRouter();
   const isDark = useUtterances(UTTERANCES_REPO, slug);
   const handlePostDeleteSuccess = () => {
@@ -124,4 +124,4 @@ const SinglePageClient = ({ data, slug }: SinglePageClientProps) => {
   );
 };
 
-export default SinglePageClient;
+export default PostDetail;

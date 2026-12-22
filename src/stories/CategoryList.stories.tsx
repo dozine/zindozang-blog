@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { SessionProvider } from "next-auth/react";
 import { Category } from "@prisma/client";
-import CategoryListClient from "@/components/categoryList/CategoryListClient";
+import CategoryList from "@/components/categoryList/CategoryList";
 
 const mockCategories: Category[] = [
   {
@@ -41,7 +41,7 @@ const mockSession = {
 
 const meta = {
   title: "Components/CategoryList/CategoryList",
-  component: CategoryListClient,
+  component: CategoryList,
   parameters: {
     layout: "fullscreen",
     nextjs: {
@@ -55,7 +55,7 @@ const meta = {
       control: "object",
     },
   },
-} satisfies Meta<typeof CategoryListClient>;
+} satisfies Meta<typeof CategoryList>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

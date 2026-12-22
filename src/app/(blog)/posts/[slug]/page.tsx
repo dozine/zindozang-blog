@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { getPostData } from "@/lib/data/post";
-import SinglePageClient from "./singlePageClient";
+import PostDetail from "@/components/postDetail/PostDetail";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -27,7 +27,7 @@ const SinglePage = async ({ params }: { params: Promise<{ slug: string }> }) => 
     notFound();
   }
 
-  return <SinglePageClient data={data} slug={data.slug} />;
+  return <PostDetail data={data} slug={data.slug} />;
 };
 
 export default SinglePage;

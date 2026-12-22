@@ -1,47 +1,10 @@
-import type { PostView } from "@/types/post";
-import Card from "@/components/card/Card";
-import Pagination from "@/components/pagination/Pagination";
+import CardList from "@/components/cardList/CardList";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { mockPostDefault, mockPostLongDesc, mockPostNoImage } from "./mock/postData";
 
-const CardListStory = ({ posts, count, page }: { posts: PostView[]; count: number; page: number }) => {
-  const POSTS_PER_PAGE = 10;
-  const totalPages = Math.max(1, Math.ceil(count / POSTS_PER_PAGE));
-
-  return (
-    <div
-      style={{
-        maxWidth: "1200px",
-        margin: "0 auto",
-        padding: "20px",
-      }}
-    >
-      <h1 style={{ marginBottom: "2rem" }}></h1>
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: "2rem",
-        }}
-      >
-        {posts.length > 0 ? (
-          posts.map((item, index) => (
-            <div key={item.id}>
-              <Card item={item} priority={index < 3} />
-            </div>
-          ))
-        ) : (
-          <p>POST가 없습니다.</p>
-        )}
-      </div>
-      <Pagination page={page} totalPages={totalPages} />
-    </div>
-  );
-};
-
-const meta: Meta<typeof CardListStory> = {
+const meta: Meta<typeof CardList> = {
   title: "Components/Card/CardList",
-  component: CardListStory,
+  component: CardList,
   parameters: {
     layout: "fullscreen",
     nextjs: {
@@ -52,7 +15,7 @@ const meta: Meta<typeof CardListStory> = {
 };
 
 export default meta;
-type Story = StoryObj<typeof CardListStory>;
+type Story = StoryObj<typeof CardList>;
 
 export const Default: Story = {
   args: {

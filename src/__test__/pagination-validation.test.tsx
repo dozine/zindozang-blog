@@ -1,8 +1,11 @@
 /** @jest-environment node */
+const { renderToStaticMarkup } = require("react-dom/server");
 import BlogPage from "@/app/(blog)/blog/page";
 import TagsPage from "@/app/(blog)/tags/page";
 import { notFound } from "next/navigation";
 import { getAllTags } from "@/lib/data/tag";
+import { getAllCategories } from "@/lib/data/category";
+import { getPosts } from "@/lib/data/post";
 import { listPosts } from "@/server/posts/postService";
 import prisma from "@/lib/db/prisma";
 import { createPageQuerySchema, isValidPagination } from "@/lib/zod/pagination";
@@ -17,7 +20,9 @@ jest.mock("@/components/categoryList/CategoryList", () => ({
   __esModule: true,
   default: () => null,
 }));
-jest.mock("@/app/(blog)/tags/tagsPageClient", () => ({ __esModule: true, default: () => null }));
+jest.mock("@/components/tagList/TagList", () => ({ __esModule: true, default: () => null }));
+jest.mock("@/lib/data/category", () => ({ getAllCategories: jest.fn(async () => []) }));
+jest.mock("@/lib/data/post", () => ({ getPosts: jest.fn(async () => ({ posts: [], count: 0 })) }));
 jest.mock("@/lib/data/tag", () => ({ getAllTags: jest.fn(async () => []) }));
 jest.mock("@/lib/db/prisma", () => ({ __esModule: true, default: { $transaction: jest.fn() } }));
 
@@ -27,6 +32,24 @@ describe.each([
   ["blog", BlogPage],
   ["tags", TagsPage],
 ] as const)("%s 페이지", (_name, pageComponent) => {
+  test("페이지에서 선택한 필터로 글 목록을 조회한다", async () => {
+    await pageComponent({
+      searchParams: Promise.resolve({ page: "2", cat: "tech", tags: "React..Next." }),
+    });
+    expect(getPosts).toHaveBeenCalledWith({
+      page: 2,
+      ...(_name === "blog" ? { cat: "tech", tags: "React..Next." } : { tags: ["React", "Next"] }),
+      postPerPage: 12,
+    });
+  });
+
+  test("글 조회 실패는 빈 목록과 구분해 오류 안내를 표시한다", async () => {
+    jest.mocked(getPosts).mockResolvedValueOnce(null);
+    const markup = renderToStaticMarkup(await pageComponent({ searchParams: Promise.resolve({}) }));
+    expect(markup).toContain("포스트를 불러오는 데 실패했습니다.");
+    expect(markup).not.toContain("POST가 없습니다.");
+  });
+
   test.each([
     "abc",
     "",
@@ -44,6 +67,8 @@ describe.each([
     await expect(pageComponent({ searchParams })).rejects.toThrow("NOT_FOUND");
     expect(notFound).toHaveBeenCalledTimes(1);
     expect(getAllTags).not.toHaveBeenCalled();
+    expect(getAllCategories).not.toHaveBeenCalled();
+    expect(getPosts).not.toHaveBeenCalled();
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
   test.each([undefined, "1", "2", "999", "178956971"])(

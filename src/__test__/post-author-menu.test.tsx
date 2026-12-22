@@ -1,7 +1,7 @@
 import React from "react";
 import QueryProvider from "@/providers/QueryProvider";
 import { fireEvent, render, screen } from "@testing-library/react";
-import SinglePageClient from "@/app/(blog)/posts/[slug]/singlePageClient";
+import PostDetail from "@/components/postDetail/PostDetail";
 import type { PostDetailView } from "@/types/post";
 
 const mockPush = jest.fn();
@@ -39,12 +39,12 @@ const data: PostDetailView = {
 };
 
 test("only the verified author sees post management controls", () => {
-  const { rerender } = render(<SinglePageClient data={data} slug="hello" />, {
+  const { rerender } = render(<PostDetail data={data} slug="hello" />, {
     wrapper: QueryProvider,
   });
   expect(screen.queryByRole("button", { name: "포스트 메뉴 열기" })).toBeNull();
 
-  rerender(<SinglePageClient data={{ ...data, isAuthor: true }} slug="hello" />);
+  rerender(<PostDetail data={{ ...data, isAuthor: true }} slug="hello" />);
   fireEvent.click(screen.getByRole("button", { name: "포스트 메뉴 열기" }));
   expect(screen.getByRole("button", { name: "수정하기" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "삭제하기" })).toBeTruthy();

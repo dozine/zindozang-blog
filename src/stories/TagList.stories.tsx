@@ -1,4 +1,3 @@
-import { fn } from "storybook/test";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import TagList from "@/components/tagList/TagList";
 import { SessionProvider } from "next-auth/react";
@@ -9,7 +8,7 @@ const meta: Meta<typeof TagList> = {
   component: TagList,
   tags: ["autodocs"],
   argTypes: {
-    tags: {
+    initialTags: {
       control: "object",
       description: "표시할 태그 목록 (id, name, _count.posts 포함)",
     },
@@ -18,12 +17,9 @@ const meta: Meta<typeof TagList> = {
       description: "현재 선택된 태그 이름 목록",
       defaultValue: [],
     },
-    onTagClick: {
-      action: "tagClicked",
-      description: "태그 클릭 시 호출되는 함수",
-    },
   },
   parameters: {
+    nextjs: { appDirectory: true },
     backgrounds: {
       default: "light",
       values: [{ name: "light", value: "#f0f0f0" }],
@@ -36,9 +32,8 @@ type Story = StoryObj<typeof TagList>;
 
 export const Default: Story = {
   args: {
-    tags: mockTagswithCounts,
+    initialTags: mockTagswithCounts,
     selectedTags: [],
-    onTagClick: fn(),
   },
   decorators: [
     (Story) => (
@@ -89,7 +84,7 @@ export const AuthenticatedUser: Story = {
 export const EmptyList: Story = {
   args: {
     ...Default.args,
-    tags: [],
+    initialTags: [],
   },
   decorators: [
     (Story) => (

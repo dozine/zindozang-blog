@@ -4,7 +4,7 @@ import type { PostDetailView } from "@/types/post";
 
 jest.mock("@/lib/data/post", () => ({ getPostData: jest.fn() }));
 jest.mock("next/navigation", () => ({ notFound: jest.fn() }));
-jest.mock("@/app/(blog)/posts/[slug]/singlePageClient", () => ({
+jest.mock("@/components/postDetail/PostDetail", () => ({
   __esModule: true,
   default: () => null,
 }));

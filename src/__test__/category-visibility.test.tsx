@@ -2,7 +2,7 @@ import React from "react";
 import QueryProvider from "@/providers/QueryProvider";
 import { render, screen } from "@testing-library/react";
 import HomePage from "@/app/(main)/page";
-import CategoryListClient from "@/components/categoryList/CategoryListClient";
+import CategoryList from "@/components/categoryList/CategoryList";
 import DeleteCategoryModal from "@/components/modal/categoryModal/DeleteCategoryModal";
 import { getAllCategories } from "@/lib/data/category";
 
@@ -28,7 +28,7 @@ test("메인 화면에는 전체와 모든 카테고리를 표시한다", async 
 test("블로그 메뉴에서 기존 예약 slug도 일반 카테고리로 표시한다", () => {
   render(
     <QueryProvider>
-      <CategoryListClient initialCategories={categories} />
+      <CategoryList initialCategories={categories} />
     </QueryProvider>
   );
   expect(screen.getByRole("link", { name: "All" }).getAttribute("href")).toBe("/blog");
