@@ -4,6 +4,7 @@ import { createPageQuerySchema } from "@/lib/zod/pagination";
 import styles from "./blogPage.module.css";
 import CardList from "@/components/cardList/CardList";
 import CategoryList from "@/components/categoryList/CategoryList";
+import { getAllCategories } from "@/lib/data/category";
 
 const pageQuerySchema = createPageQuerySchema(POST_PER_PAGE);
 
@@ -18,11 +19,12 @@ const BlogPage = async ({
   const { page } = parsed.data;
   const cat = params.cat || "";
   const tags = params.tags || "";
+  const categories = await getAllCategories();
 
   return (
     <div className={styles.container}>
       <h1 className={styles.title}>{cat ? cat.toUpperCase() : "BLOG"}</h1>
-      <CategoryList />
+      <CategoryList initialCategories={categories} />
       <div className={styles.content}>
         <CardList page={page} cat={cat} tags={tags} />
       </div>

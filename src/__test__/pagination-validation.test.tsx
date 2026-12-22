@@ -3,6 +3,7 @@ import BlogPage from "@/app/(blog)/blog/page";
 import TagsPage from "@/app/(blog)/tags/page";
 import { notFound } from "next/navigation";
 import { getAllTags } from "@/lib/data/tag";
+import { getAllCategories } from "@/lib/data/category";
 import { listPosts } from "@/server/posts/postService";
 import prisma from "@/lib/db/prisma";
 import { createPageQuerySchema, isValidPagination } from "@/lib/zod/pagination";
@@ -18,6 +19,7 @@ jest.mock("@/components/categoryList/CategoryList", () => ({
   default: () => null,
 }));
 jest.mock("@/app/(blog)/tags/tagsPageClient", () => ({ __esModule: true, default: () => null }));
+jest.mock("@/lib/data/category", () => ({ getAllCategories: jest.fn(async () => []) }));
 jest.mock("@/lib/data/tag", () => ({ getAllTags: jest.fn(async () => []) }));
 jest.mock("@/lib/db/prisma", () => ({ __esModule: true, default: { $transaction: jest.fn() } }));
 
@@ -44,6 +46,7 @@ describe.each([
     await expect(pageComponent({ searchParams })).rejects.toThrow("NOT_FOUND");
     expect(notFound).toHaveBeenCalledTimes(1);
     expect(getAllTags).not.toHaveBeenCalled();
+    expect(getAllCategories).not.toHaveBeenCalled();
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
   test.each([undefined, "1", "2", "999", "178956971"])(
