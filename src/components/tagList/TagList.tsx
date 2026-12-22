@@ -1,14 +1,17 @@
 "use client";
 import styles from "./tagList.module.css";
 import type { TagWithPostCount } from "@/types/tag";
+import { useTagsQuery } from "@/queries/tag";
+import { useTagSelection } from "@/hooks/tag/useTagSelection";
 
 interface TagListProps {
-  tags: TagWithPostCount[];
+  initialTags: TagWithPostCount[];
   selectedTags: string[];
-  onTagClick: (tagName: string) => void;
 }
 
-const TagList = ({ tags, selectedTags = [], onTagClick }: TagListProps) => {
+const TagList = ({ initialTags, selectedTags = [] }: TagListProps) => {
+  const { data: tags = initialTags } = useTagsQuery(true, initialTags);
+  const { handleTagClick } = useTagSelection();
   return (
     <div className={styles.container}>
       <div className={styles.tagRow}>
@@ -28,7 +31,7 @@ const TagList = ({ tags, selectedTags = [], onTagClick }: TagListProps) => {
               return (
                 <button
                   key={tag.id || tag.name}
-                  onClick={() => onTagClick && onTagClick(tag.name)}
+                  onClick={() => handleTagClick(tag.name)}
                   className={`${styles.tag} ${isActive ? styles.activeTag : ""}`}
                 >
                   {tag.name} ({tag._count?.posts ?? 0})

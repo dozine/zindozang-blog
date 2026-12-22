@@ -3,7 +3,7 @@ import { POST_PER_PAGE } from "@/lib/constants/post";
 import { createPageQuerySchema } from "@/lib/zod/pagination";
 import styles from "./tagsPage.module.css";
 import CardList from "@/components/cardList/CardList";
-import TagsPageClient from "./tagsPageClient";
+import TagList from "@/components/tagList/TagList";
 import { getAllTags } from "@/lib/data/tag";
 import { getPosts } from "@/lib/data/post";
 const pageQuerySchema = createPageQuerySchema(POST_PER_PAGE);
@@ -24,7 +24,7 @@ const TagsPage = async ({
   ]);
   return (
     <div className={styles.container}>
-      <TagsPageClient selectedTags={selectedTags} allTags={allTags} />
+      <TagList selectedTags={selectedTags} initialTags={allTags} />
       <div className={styles.content}>
         {data ? (
           <CardList page={page} posts={data.posts} count={data.count} />

@@ -20,7 +20,7 @@ jest.mock("@/components/categoryList/CategoryList", () => ({
   __esModule: true,
   default: () => null,
 }));
-jest.mock("@/app/(blog)/tags/tagsPageClient", () => ({ __esModule: true, default: () => null }));
+jest.mock("@/components/tagList/TagList", () => ({ __esModule: true, default: () => null }));
 jest.mock("@/lib/data/category", () => ({ getAllCategories: jest.fn(async () => []) }));
 jest.mock("@/lib/data/post", () => ({ getPosts: jest.fn(async () => ({ posts: [], count: 0 })) }));
 jest.mock("@/lib/data/tag", () => ({ getAllTags: jest.fn(async () => []) }));
