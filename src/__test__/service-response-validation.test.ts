@@ -34,10 +34,28 @@ test("카테고리 조회는 유효한 응답만 반환한다", async () => {
 
 test("카테고리 생성의 잘못된 성공 응답은 실패로 처리한다", async () => {
   mockFetch.mockResolvedValue(jsonResponse({ message: "ok", category: { id: 1 } }, 201));
-  await expect(addCategory("notes")).resolves.toEqual({
-    success: false,
-    error: "서버 응답 형식이 올바르지 않습니다.",
-  });
+  await expect(addCategory("notes")).rejects.toThrow("서버 응답 형식이 올바르지 않습니다.");
+});
+
+test("카테고리 생성은 검증한 데이터를 반환하고 잘못된 입력은 요청하지 않는다", async () => {
+  const category = { id: "1", slug: "notes", title: "notes", img: null };
+  mockFetch.mockResolvedValueOnce(jsonResponse({ message: "ok", category }, 201));
+  await expect(addCategory(" notes ")).resolves.toEqual(category);
+  expect(mockFetch).toHaveBeenCalledWith(
+    "/api/categories",
+    expect.objectContaining({ body: JSON.stringify({ title: "notes" }) })
+  );
+
+  mockFetch.mockClear();
+  await expect(addCategory(" ")).rejects.toThrow("카테고리 이름을 입력해주세요.");
+  expect(mockFetch).not.toHaveBeenCalled();
+});
+
+test("카테고리 요청의 HTTP 실패는 서버 메시지를 담은 예외로 전달한다", async () => {
+  for (const request of [fetchCategories, () => addCategory("notes"), () => deleteCategory("1")]) {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ message: "권한이 없습니다" }, 403));
+    await expect(request()).rejects.toThrow("권한이 없습니다");
+  }
 });
 
 test("태그 목록의 잘못된 개수는 거부하고 중복 태그 응답은 유지한다", async () => {
