@@ -87,26 +87,15 @@ export default function TagSelect({
     }
     try {
       const result = await createTag(tagInput);
-      if (result.success && result.tag) {
-        const newTagWithCount: TagWithPostCount = {
-          ...result.tag,
-          _count: { posts: 0 },
-        };
-        addTag(newTagWithCount);
-      } else if (result.existingTag) {
-        const existingTagWithCount: TagWithPostCount = {
-          ...result.existingTag,
-          _count: { posts: 0 },
-        };
-        const foundTag = availableTags.find((t) => t.id === existingTagWithCount.id);
-        if (foundTag) {
-          addTag(foundTag);
-        } else {
-          addTag(existingTagWithCount);
-        }
-      } else if (result.error) {
-        throw new Error(result.error);
-      }
+      const tagWithCount: TagWithPostCount = {
+        ...result.tag,
+        _count: { posts: 0 },
+      };
+      const foundTag =
+        result.status === "existing"
+          ? availableTags.find((tag) => tag.id === result.tag.id)
+          : undefined;
+      addTag(foundTag ?? tagWithCount);
     } catch (err) {
       console.error("태그 생성 실패:", err);
       alert(getErrorMessage(err, "태그 생성 중 오류가 발생했습니다."));

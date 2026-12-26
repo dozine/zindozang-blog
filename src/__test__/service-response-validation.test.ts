@@ -74,10 +74,39 @@ test("태그 목록의 잘못된 개수는 거부하고 중복 태그 응답은 
     )
   );
   await expect(createTag("React")).resolves.toEqual({
-    success: false,
-    error: "이미 존재하는 태그입니다.",
-    existingTag: { id: "1", name: "React" },
+    status: "existing",
+    tag: { id: "1", name: "React" },
   });
+});
+
+test("태그 생성은 새 태그를 반환하고 빈 입력은 요청하지 않는다", async () => {
+  mockFetch.mockResolvedValueOnce(jsonResponse({ id: "1", name: "React" }, 201));
+  await expect(createTag(" React ")).resolves.toEqual({
+    status: "created",
+    tag: { id: "1", name: "React" },
+  });
+  expect(mockFetch).toHaveBeenCalledWith(
+    "/api/tags",
+    expect.objectContaining({ body: JSON.stringify({ name: "React" }) })
+  );
+
+  mockFetch.mockClear();
+  await expect(createTag(" ")).rejects.toThrow("태그 이름을 입력해주세요.");
+  expect(mockFetch).not.toHaveBeenCalled();
+});
+
+test("유효한 기존 태그가 없는 중복 응답은 예외로 전달한다", async () => {
+  mockFetch.mockResolvedValueOnce(jsonResponse({ message: "중복입니다" }, 409));
+  await expect(createTag("React")).rejects.toThrow("중복입니다");
+  mockFetch.mockResolvedValueOnce(jsonResponse({ data: { existingTag: { id: 1 } } }, 409));
+  await expect(createTag("React")).rejects.toThrow("태그 생성에 실패했습니다.");
+});
+
+test("태그 삭제는 빈 성공 응답을 허용하고 HTTP 실패는 예외로 전달한다", async () => {
+  mockFetch.mockResolvedValueOnce({ ok: true, status: 204 });
+  await expect(deleteTag("1")).resolves.toBeUndefined();
+  mockFetch.mockResolvedValueOnce(jsonResponse({ message: "권한이 없습니다" }, 403));
+  await expect(deleteTag("1")).rejects.toThrow("권한이 없습니다");
 });
 
 test("게시글 조회와 생성은 응답의 필수 필드를 검사한다", async () => {
@@ -121,7 +150,7 @@ test("오류 응답 형식이 잘못되어도 요청별 기본 오류를 표시�
   mockFetch.mockResolvedValueOnce(jsonResponse({ message: 123 }, 500));
   await expect(fetchPostBySlug("hello")).rejects.toThrow("게시글을 불러올 수 없습니다.");
   mockFetch.mockResolvedValueOnce(jsonResponse({ message: "권한이 없습니다" }, 403));
-  await expect(createTag("React")).resolves.toEqual({ success: false, error: "권한이 없습니다" });
+  await expect(createTag("React")).rejects.toThrow("권한이 없습니다");
 });
 
 test("동적 경로와 쿼리 값의 특수 문자를 인코딩해 전송한다", async () => {

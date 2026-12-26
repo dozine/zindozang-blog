@@ -58,8 +58,8 @@ export default function AdminTaxonomies({ categories, tags }: AdminTaxonomiesPro
         await addCategory.mutateAsync(String(data.get("title")).trim());
       } else {
         const result = await createTag.mutateAsync(String(data.get("name")).trim());
-        if (!result.success) {
-          setDuplicateTagError(result.error || "이미 존재하는 태그입니다.");
+        if (result.status === "existing") {
+          setDuplicateTagError("이미 존재하는 태그입니다.");
           return;
         }
       }
