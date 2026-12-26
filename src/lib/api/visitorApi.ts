@@ -1,6 +1,6 @@
 import { API_ENDPOINTS } from "@/lib/api/endpoints";
 import { trackVisitorResponseSchema, visitorStatsResponseSchema } from "@/lib/zod/visitor";
-import { parseApiResponse } from "@/lib/zod/response";
+import { parseApiResponse, readApiError } from "@/lib/zod/response";
 import type { GetVisitorStatsResponse, TrackVisitorResponse } from "@/types/api/visitor";
 
 export const visitorApi = {
@@ -19,7 +19,8 @@ export const visitorApi = {
     });
 
     if (!response.ok) {
-      throw new Error("Failed to track visitor");
+      const message = await readApiError(response, "방문 기록에 실패했습니다.");
+      throw new Error(message);
     }
 
     return parseApiResponse(response, trackVisitorResponseSchema);
@@ -31,7 +32,8 @@ export const visitorApi = {
     });
 
     if (!response.ok) {
-      throw new Error("Failed to get visitor stats");
+      const message = await readApiError(response, "방문자 통계를 불러올 수 없습니다.");
+      throw new Error(message);
     }
 
     return parseApiResponse(response, visitorStatsResponseSchema);

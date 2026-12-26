@@ -190,3 +190,23 @@ test("한글 게시글 삭제 URL은 한 번만 인코딩한다", async () => {
   );
   expect(mockFetch.mock.calls[0][0]).not.toContain("%25");
 });
+
+test.each([
+  ["게시글 조회", () => fetchPostBySlug("hello")],
+  ["게시글 생성", () => createPost({ slug: "hello", title: "Hello", desc: "Body" })],
+  ["게시글 수정", () => updatePost("hello", { title: "Hello", desc: "Body" })],
+  ["게시글 삭제", () => deletePost("hello")],
+  ["방문 기록", () => visitorApi.trackVisitor()],
+  ["방문자 통계", () => visitorApi.getStats()],
+])("%s의 HTTP 실패는 서버 메시지를 전달한다", async (_name, request) => {
+  mockFetch.mockResolvedValueOnce(jsonResponse({ message: "요청 권한이 없습니다." }, 403));
+  await expect(request()).rejects.toThrow("요청 권한이 없습니다.");
+});
+
+test.each([
+  [() => visitorApi.trackVisitor(), "방문 기록에 실패했습니다."],
+  [() => visitorApi.getStats(), "방문자 통계를 불러올 수 없습니다."],
+])("방문자 API의 잘못된 오류 응답은 기본 메시지를 사용한다", async (request, message) => {
+  mockFetch.mockResolvedValueOnce(jsonResponse({ message: 123 }, 500));
+  await expect(request()).rejects.toThrow(message);
+});
