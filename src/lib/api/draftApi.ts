@@ -17,59 +17,72 @@ import type {
 import { postResponseSchema } from "@/lib/zod/post";
 import { parseApiResponse, readApiError } from "@/lib/zod/response";
 
-async function checked(response: Response) {
-  if (!response.ok) throw new Error(await readApiError(response, "초안 요청에 실패했습니다."));
-  return response;
-}
 export async function listDrafts(): Promise<DraftListResponse> {
-  return parseApiResponse(
-    await checked(await fetch(API_ENDPOINTS.drafts.list, { cache: "no-store" })),
-    draftListResponseSchema
-  );
+  const response = await fetch(API_ENDPOINTS.drafts.list, { cache: "no-store" });
+
+  if (!response.ok) {
+    const message = await readApiError(response, "초안 요청에 실패했습니다.");
+    throw new Error(message);
+  }
+
+  return parseApiResponse(response, draftListResponseSchema);
 }
+
 export async function loadDraft(id: string): Promise<DraftDetailResponse> {
-  return parseApiResponse(
-    await checked(await fetch(API_ENDPOINTS.drafts.detail(id), { cache: "no-store" })),
-    draftResponseSchema
-  );
+  const response = await fetch(API_ENDPOINTS.drafts.detail(id), { cache: "no-store" });
+
+  if (!response.ok) {
+    const message = await readApiError(response, "초안 요청에 실패했습니다.");
+    throw new Error(message);
+  }
+
+  return parseApiResponse(response, draftResponseSchema);
 }
+
 export async function saveDraft(body: SaveDraftRequest): Promise<SaveDraftResponse> {
-  return parseApiResponse(
-    await checked(
-      await fetch(API_ENDPOINTS.drafts.list, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      })
-    ),
-    draftResponseSchema
-  );
+  const response = await fetch(API_ENDPOINTS.drafts.list, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    const message = await readApiError(response, "초안 요청에 실패했습니다.");
+    throw new Error(message);
+  }
+
+  return parseApiResponse(response, draftResponseSchema);
 }
+
 export async function publishDraft(
   id: string,
   body: PublishDraftRequest
 ): Promise<PublishDraftResponse> {
-  return parseApiResponse(
-    await checked(
-      await fetch(API_ENDPOINTS.drafts.publish(id), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      })
-    ),
-    postResponseSchema
-  );
+  const response = await fetch(API_ENDPOINTS.drafts.publish(id), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    const message = await readApiError(response, "초안 요청에 실패했습니다.");
+    throw new Error(message);
+  }
+
+  return parseApiResponse(response, postResponseSchema);
 }
 
 export async function deleteDraft(draft: DeleteDraftInput): Promise<DeleteDraftResponse> {
-  return parseApiResponse(
-    await checked(
-      await fetch(API_ENDPOINTS.drafts.detail(draft.id), {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ updatedAt: draft.updatedAt }),
-      })
-    ),
-    deleteDraftResponseSchema
-  );
+  const response = await fetch(API_ENDPOINTS.drafts.detail(draft.id), {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ updatedAt: draft.updatedAt }),
+  });
+
+  if (!response.ok) {
+    const message = await readApiError(response, "초안 요청에 실패했습니다.");
+    throw new Error(message);
+  }
+
+  return parseApiResponse(response, deleteDraftResponseSchema);
 }
