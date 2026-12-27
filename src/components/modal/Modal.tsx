@@ -15,7 +15,7 @@ const Modal = ({ isOpen, onClose, children }: ModalProps) => {
         className={styles.modal}
         onClick={(e: MouseEvent<HTMLDivElement>) => e.stopPropagation()}
       >
-        <button className={styles.close} onClick={onClose}>
+        <button type="button" className={styles.close} onClick={onClose}>
           x
         </button>
         {children}

@@ -32,6 +32,7 @@ const PostDeleteModal = ({ isOpen, onClose, slug, onSuccess }: PostDeleteModalPr
         }}
       >
         <button
+          type="button"
           onClick={handleDeleteConfirm}
           disabled={isLoading}
           style={{
@@ -46,6 +47,7 @@ const PostDeleteModal = ({ isOpen, onClose, slug, onSuccess }: PostDeleteModalPr
           {isLoading ? "삭제 중..." : "삭제"}
         </button>
         <button
+          type="button"
           onClick={onClose}
           disabled={isLoading}
           style={{
