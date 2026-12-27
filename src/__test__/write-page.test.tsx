@@ -572,7 +572,10 @@ test("목록에서 삭제 확인 후 초안을 제거하고 브라우저 복구�
   fireEvent.click(button);
   await screen.findByText(/저장한 초안이 없습니다/);
   expect(confirm).toHaveBeenCalledTimes(2);
-  expect(mockDeleteDraft).toHaveBeenCalledWith(savedDraft);
+  expect(mockDeleteDraft).toHaveBeenCalledWith({
+    id: savedDraft.id,
+    updatedAt: savedDraft.updatedAt,
+  });
   expect(localStorage.getItem(key)).toBeNull();
 });
 

@@ -3,7 +3,8 @@
 import { useRef } from "react";
 import { useCreatePost, useUpdatePost } from "@/queries/post";
 import { useSaveDraft, usePublishDraft } from "@/queries/draft";
-import { postSlugInputSchema } from "@/lib/zod/post";
+import { updatePostSchema, postSlugInputSchema, postSlugSchema } from "@/lib/zod/post";
+import { saveDraftSchema, publishDraftSchema, draftIdSchema } from "@/lib/zod/draft";
 import type { DraftContent, DraftResponse } from "@/types/api/draft";
 import type { UpdatePostRequest } from "@/types/api/post";
 
@@ -21,6 +22,7 @@ type PublishResult =
 
 type SaveResult =
   | { status: "blocked" }
+  | { status: "invalid"; message: string }
   | { status: "success"; draft: DraftResponse; content: DraftContent };
 
 /** 편집 상태를 API의 공통 필드로 변환한다. 수정 요청에는 주소를 포함하지 않는다. */
@@ -48,12 +50,15 @@ export function usePostSubmission({ isEditing, editSlug, draft, uploading }: Sub
 
   async function save(content: DraftContent): Promise<SaveResult> {
     if (isEditing || uploading || inProgress.current || isSubmitting) return { status: "blocked" };
+    const parsed = saveDraftSchema.safeParse({
+      ...(draft ? { id: draft.id, updatedAt: draft.updatedAt } : {}),
+      content,
+    });
+    if (!parsed.success) return { status: "invalid", message: parsed.error.issues[0].message };
+
     inProgress.current = true;
     try {
-      const saved = await saveDraft({
-        ...(draft ? { id: draft.id, updatedAt: draft.updatedAt } : {}),
-        content,
-      });
+      const saved = await saveDraft(parsed.data);
       return { status: "success", draft: saved, content };
     } finally {
       inProgress.current = false;
@@ -62,18 +67,33 @@ export function usePostSubmission({ isEditing, editSlug, draft, uploading }: Sub
 
   async function publish(content: DraftContent): Promise<PublishResult> {
     if (uploading || inProgress.current || isSubmitting) return { status: "blocked" };
-    if (!content.title.trim()) return { status: "invalid", message: "제목을 입력해주세요." };
-    if (!content.value.trim()) return { status: "invalid", message: "내용을 입력해주세요." };
-    if (isEditing && !editSlug)
+    const validation = updatePostSchema.safeParse(toPostFields(content));
+    if (!validation.success)
+      return { status: "invalid", message: validation.error.issues[0].message };
+    if (content.tags.length > 5)
+      return { status: "invalid", message: "태그는 최대 5개까지만 추가할 수 있습니다." };
+    if (isEditing && !postSlugSchema.safeParse({ slug: editSlug }).success)
       return { status: "invalid", message: "수정할 게시글의 slug가 없습니다." };
     if (!isEditing) {
-      const validation = postSlugInputSchema.safeParse(content.slugInput);
-      if (!validation.success)
-        return { status: "invalid", message: validation.error.issues[0].message };
+      const slugValidation = postSlugInputSchema.safeParse(content.slugInput);
+      if (!slugValidation.success)
+        return { status: "invalid", message: slugValidation.error.issues[0].message };
+      if (draft) {
+        const idValidation = draftIdSchema.safeParse({ id: draft.id });
+        if (!idValidation.success)
+          return { status: "invalid", message: idValidation.error.issues[0].message };
+        const publishValidation = publishDraftSchema.safeParse({
+          ...validation.data,
+          slug: content.slugInput,
+          updatedAt: draft.updatedAt,
+        });
+        if (!publishValidation.success)
+          return { status: "invalid", message: publishValidation.error.issues[0].message };
+      }
     }
     inProgress.current = true;
     try {
-      const fields = toPostFields(content);
+      const fields = validation.data;
       if (isEditing) {
         await updatePost({ slug: editSlug, body: fields });
         return { status: "success", slug: editSlug, updated: true };

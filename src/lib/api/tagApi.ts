@@ -25,11 +25,7 @@ export async function fetchAvailableTags(): Promise<TagListResponse> {
 }
 
 export async function createTag(name: string): Promise<CreateTagResult> {
-  if (!name.trim()) {
-    throw new Error("태그 이름을 입력해주세요.");
-  }
-
-  const body: CreateTagRequest = { name: name.trim() };
+  const body: CreateTagRequest = { name };
   const response = await fetch(API_ENDPOINTS.tags.list, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

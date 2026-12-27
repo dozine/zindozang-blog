@@ -199,7 +199,11 @@ const PostEditor = () => {
     setDraftMessage("");
     try {
       const result = await save(editorContent);
-      if (result.status !== "success") return;
+      if (result.status === "invalid") {
+        setDraftMessage(result.message);
+        return;
+      }
+      if (result.status === "blocked") return;
       setDraft(result.draft);
       markDraftSaved(result.content);
       settingsBeforeOpen.current = null;

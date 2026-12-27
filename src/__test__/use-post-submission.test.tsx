@@ -154,3 +154,39 @@ test.each([
     expect(mockCreate.mock.calls[0][0].img).toEqual(expected);
   }
 );
+
+test.each([
+  [{ ...content, title: " " }, "제목을 입력해주세요."],
+  [{ ...content, value: " " }, "내용을 입력해주세요."],
+  [{ ...content, tags: [{ id: " ", name: "잘못된 태그" }] }, "유효한 태그 ID가 필요합니다."],
+  [
+    { ...content, tags: Array.from({ length: 6 }, (_, i) => ({ id: String(i), name: String(i) })) },
+    "태그는 최대 5개까지만 추가할 수 있습니다.",
+  ],
+])("게시 폼은 잘못된 입력을 요청 전에 차단한다", async (input, message) => {
+  const { result } = renderHook(() => usePostSubmission(options));
+  await expect(result.current.publish(input)).resolves.toEqual({ status: "invalid", message });
+  expect(mockCreate).not.toHaveBeenCalled();
+  expect(mockPublish).not.toHaveBeenCalled();
+  expect(mockUpdate).not.toHaveBeenCalled();
+});
+
+test("수정 폼도 잘못된 입력을 요청 전에 차단한다", async () => {
+  const { result } = renderHook(() =>
+    usePostSubmission({ ...options, isEditing: true, editSlug: "original" })
+  );
+  await expect(result.current.publish({ ...content, title: " " })).resolves.toMatchObject({
+    status: "invalid",
+  });
+  expect(mockUpdate).not.toHaveBeenCalled();
+});
+
+test("초안 폼은 잘못된 저장 버전으로 저장하거나 발행하지 않는다", async () => {
+  const { result } = renderHook(() =>
+    usePostSubmission({ ...options, draft: { ...draft, updatedAt: "잘못된 날짜" } })
+  );
+  await expect(result.current.save(content)).resolves.toMatchObject({ status: "invalid" });
+  await expect(result.current.publish(content)).resolves.toMatchObject({ status: "invalid" });
+  expect(mockSave).not.toHaveBeenCalled();
+  expect(mockPublish).not.toHaveBeenCalled();
+});

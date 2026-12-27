@@ -1,6 +1,5 @@
 import { API_ENDPOINTS } from "@/lib/api/endpoints";
 import {
-  categoryTitleSchema,
   categoryListResponseSchema,
   createCategoryResponseSchema,
 } from "@/lib/zod/category";
@@ -24,12 +23,7 @@ export async function fetchCategories(): Promise<CategoryListResponse> {
 }
 
 export async function addCategory(title: string): Promise<CategoryResponse> {
-  const parsed = categoryTitleSchema.safeParse(title);
-  if (!parsed.success) {
-    throw new Error(parsed.error.issues[0].message);
-  }
-
-  const body: CreateCategoryRequest = { title: parsed.data };
+  const body: CreateCategoryRequest = { title };
   const response = await fetch(API_ENDPOINTS.categories.list, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

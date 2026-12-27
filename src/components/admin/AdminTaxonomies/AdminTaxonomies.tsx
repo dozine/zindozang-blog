@@ -3,6 +3,8 @@ import styles from "./AdminTaxonomies.module.css";
 import sharedStyles from "../adminCommon.module.css";
 import { useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { categoryTitleSchema, deleteCategorySchema } from "@/lib/zod/category";
+import { createTagSchema, tagByIdSchema } from "@/lib/zod/tag";
 import { getErrorMessage } from "@/lib/utils/error";
 import AdminMutationFeedback from "../AdminMutationFeedback/AdminMutationFeedback";
 import type { AdminCategoryRow, AdminTagRow, AdminDeletion } from "@/types/admin";
@@ -23,7 +25,7 @@ export default function AdminTaxonomies({ categories, tags }: AdminTaxonomiesPro
   const [refreshing, startTransition] = useTransition();
   const [deletion, setDeletion] = useState<AdminDeletion | null>(null);
   const [message, setMessage] = useState("");
-  const [duplicateTagError, setDuplicateTagError] = useState("");
+  const [localError, setLocalError] = useState("");
   const submitting = useRef(false);
   const pending =
     addCategory.isPending ||
@@ -34,7 +36,7 @@ export default function AdminTaxonomies({ categories, tags }: AdminTaxonomiesPro
   const mutationError =
     addCategory.error || deleteCategory.error || createTag.error || deleteTag.error;
   const error =
-    duplicateTagError ||
+    localError ||
     (mutationError ? getErrorMessage(mutationError, "요청을 처리하지 못했습니다.") : "");
 
   function resetFeedback() {
@@ -43,7 +45,7 @@ export default function AdminTaxonomies({ categories, tags }: AdminTaxonomiesPro
     createTag.reset();
     deleteTag.reset();
     setMessage("");
-    setDuplicateTagError("");
+    setLocalError("");
   }
 
   async function create(event: FormEvent<HTMLFormElement>, kind: "categories" | "tags") {
@@ -55,11 +57,21 @@ export default function AdminTaxonomies({ categories, tags }: AdminTaxonomiesPro
     resetFeedback();
     try {
       if (kind === "categories") {
-        await addCategory.mutateAsync(String(data.get("title")).trim());
+        const parsed = categoryTitleSchema.safeParse(data.get("title"));
+        if (!parsed.success) {
+          setLocalError(parsed.error.issues[0].message);
+          return;
+        }
+        await addCategory.mutateAsync(parsed.data);
       } else {
-        const result = await createTag.mutateAsync(String(data.get("name")).trim());
+        const parsed = createTagSchema.safeParse({ name: data.get("name") });
+        if (!parsed.success) {
+          setLocalError(parsed.error.issues[0].message);
+          return;
+        }
+        const result = await createTag.mutateAsync(parsed.data.name);
         if (result.status === "existing") {
-          setDuplicateTagError("이미 존재하는 태그입니다.");
+          setLocalError("이미 존재하는 태그입니다.");
           return;
         }
       }
@@ -74,9 +86,30 @@ export default function AdminTaxonomies({ categories, tags }: AdminTaxonomiesPro
     }
   }
 
+  async function removeCategory(id: string) {
+    const parsed = deleteCategorySchema.safeParse({ id });
+    if (!parsed.success) {
+      const message = parsed.error.issues[0].message;
+      setLocalError(message);
+      throw new Error(message);
+    }
+    await deleteCategory.mutateAsync(parsed.data.id);
+  }
+
+  async function removeTag(id: string) {
+    const parsed = tagByIdSchema.safeParse({ id });
+    if (!parsed.success) {
+      const message = parsed.error.issues[0].message;
+      setLocalError(message);
+      throw new Error(message);
+    }
+    await deleteTag.mutateAsync(parsed.data.id);
+  }
+
   async function confirmDelete() {
     if (!deletion || pending || submitting.current) return;
     submitting.current = true;
+    setLocalError("");
     try {
       await deletion.onConfirm();
       setDeletion(null);
@@ -137,7 +170,7 @@ export default function AdminTaxonomies({ categories, tags }: AdminTaxonomiesPro
                   onClick={() =>
                     setDeletion({
                       label: category.title,
-                      onConfirm: () => deleteCategory.mutateAsync(category.id),
+                      onConfirm: () => removeCategory(category.id),
                       warning:
                         "카테고리를 삭제하면 연결된 글은 미분류로 이동합니다. 글은 유지됩니다.",
                     })
@@ -175,7 +208,7 @@ export default function AdminTaxonomies({ categories, tags }: AdminTaxonomiesPro
                   onClick={() =>
                     setDeletion({
                       label: tag.name,
-                      onConfirm: () => deleteTag.mutateAsync(tag.id),
+                      onConfirm: () => removeTag(tag.id),
                       warning: "태그와 글의 연결이 해제됩니다. 글은 유지됩니다.",
                     })
                   }

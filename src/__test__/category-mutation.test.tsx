@@ -47,3 +47,14 @@ test("카테고리 생성 실패 시 오류를 보여주고 모달을 유지한�
   expect(onClose).not.toHaveBeenCalled();
   expect(onSuccess).not.toHaveBeenCalled();
 });
+
+test("카테고리 폼은 잘못된 입력을 API 호출 전에 차단한다", async () => {
+  const { result, onClose } = setup();
+  act(() => result.current.setTitle(" "));
+  await act(async () => {
+    await result.current.handleSubmit();
+  });
+  expect(result.current.error).toBe("카테고리 이름을 입력해주세요.");
+  expect(addCategory).not.toHaveBeenCalled();
+  expect(onClose).not.toHaveBeenCalled();
+});

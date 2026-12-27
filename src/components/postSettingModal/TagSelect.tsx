@@ -9,6 +9,7 @@ import {
   type Dispatch,
 } from "react";
 import { useCreateTag } from "@/queries/tag";
+import { createTagSchema } from "@/lib/zod/tag";
 import { getErrorMessage } from "@/lib/utils/error";
 import type { TagData, TagWithPostCount } from "@/types/tag";
 import styles from "./postSettingModal.module.css";
@@ -80,13 +81,17 @@ export default function TagSelect({
   };
 
   const createNewTag = async (): Promise<void> => {
-    if (!tagInput.trim()) return;
+    const parsed = createTagSchema.safeParse({ name: tagInput });
+    if (!parsed.success) {
+      alert(parsed.error.issues[0].message);
+      return;
+    }
     if (tags.length >= 5) {
       alert("태그는 최대 5개까지만 추가할 수 있습니다.");
       return;
     }
     try {
-      const result = await createTag(tagInput);
+      const result = await createTag(parsed.data.name);
       const tagWithCount: TagWithPostCount = {
         ...result.tag,
         _count: { posts: 0 },

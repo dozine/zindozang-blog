@@ -48,8 +48,6 @@ export async function updatePost(slug: string, updateBody: UpdatePostRequest): P
 }
 
 export async function deletePost(slug: string): Promise<void> {
-  if (!slug) throw new Error("Slug is required for deletion.");
-
   const response = await fetch(API_ENDPOINTS.posts.detail(slug), {
     method: "DELETE",
     cache: "no-store",

@@ -37,18 +37,15 @@ test("카테고리 생성의 잘못된 성공 응답은 실패로 처리한다",
   await expect(addCategory("notes")).rejects.toThrow("서버 응답 형식이 올바르지 않습니다.");
 });
 
-test("카테고리 생성은 검증한 데이터를 반환하고 잘못된 입력은 요청하지 않는다", async () => {
+test("카테고리 생성은 전달받은 이름을 전송하고 응답 데이터를 반환한다", async () => {
   const category = { id: "1", slug: "notes", title: "notes", img: null };
   mockFetch.mockResolvedValueOnce(jsonResponse({ message: "ok", category }, 201));
-  await expect(addCategory(" notes ")).resolves.toEqual(category);
+  await expect(addCategory("notes")).resolves.toEqual(category);
   expect(mockFetch).toHaveBeenCalledWith(
     "/api/categories",
     expect.objectContaining({ body: JSON.stringify({ title: "notes" }) })
   );
 
-  mockFetch.mockClear();
-  await expect(addCategory(" ")).rejects.toThrow("카테고리 이름을 입력해주세요.");
-  expect(mockFetch).not.toHaveBeenCalled();
 });
 
 test("카테고리 요청의 HTTP 실패는 서버 메시지를 담은 예외로 전달한다", async () => {
@@ -79,9 +76,9 @@ test("태그 목록의 잘못된 개수는 거부하고 중복 태그 응답은 
   });
 });
 
-test("태그 생성은 새 태그를 반환하고 빈 입력은 요청하지 않는다", async () => {
+test("태그 생성은 전달받은 이름을 전송하고 새 태그를 반환한다", async () => {
   mockFetch.mockResolvedValueOnce(jsonResponse({ id: "1", name: "React" }, 201));
-  await expect(createTag(" React ")).resolves.toEqual({
+  await expect(createTag("React")).resolves.toEqual({
     status: "created",
     tag: { id: "1", name: "React" },
   });
@@ -90,9 +87,6 @@ test("태그 생성은 새 태그를 반환하고 빈 입력은 요청하지 않
     expect.objectContaining({ body: JSON.stringify({ name: "React" }) })
   );
 
-  mockFetch.mockClear();
-  await expect(createTag(" ")).rejects.toThrow("태그 이름을 입력해주세요.");
-  expect(mockFetch).not.toHaveBeenCalled();
 });
 
 test("유효한 기존 태그가 없는 중복 응답은 예외로 전달한다", async () => {

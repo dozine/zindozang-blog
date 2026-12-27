@@ -214,3 +214,40 @@ test("카테고리 삭제 실패 시 삭제 확인과 오류를 유지한다", a
   expect(mockRefresh).not.toHaveBeenCalled();
   expect(mockInvalidate).not.toHaveBeenCalled();
 });
+
+test.each([
+  [0, "한글", "카테고리 추가", "카테고리 이름은 영문, 숫자, 공백, 하이픈만 사용할 수 있습니다."],
+  [0, "   ", "카테고리 추가", "카테고리 이름을 입력해주세요."],
+  [1, "   ", "태그 추가", "태그 이름을 입력해주세요."],
+])("관리자 추가 폼은 잘못된 입력을 요청 전에 차단한다: %s %s", async (index, value, button, message) => {
+  render(<AdminTaxonomies categories={props.categories} tags={props.tags} />);
+  const input = screen.getAllByLabelText("이름")[index];
+  fireEvent.change(input, { target: { value } });
+  fireEvent.click(screen.getByRole("button", { name: button }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(message);
+  expect(fetch).not.toHaveBeenCalled();
+  expect(input).toHaveValue(value);
+  expect(mockRefresh).not.toHaveBeenCalled();
+});
+
+test("관리자 태그 폼은 검증 실패 후 수정한 이름을 정리해서 전송한다", async () => {
+  jest.mocked(fetch).mockResolvedValue({
+    ok: true,
+    json: async () => ({ id: "new", name: "React" }),
+  } as Response);
+  render(<AdminTaxonomies categories={props.categories} tags={props.tags} />);
+  const input = screen.getAllByLabelText("이름")[1];
+  fireEvent.change(input, { target: { value: "   " } });
+  fireEvent.click(screen.getByRole("button", { name: "태그 추가" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("태그 이름을 입력해주세요.");
+
+  fireEvent.change(input, { target: { value: " React " } });
+  fireEvent.click(screen.getByRole("button", { name: "태그 추가" }));
+  await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
+  expect(fetch).toHaveBeenCalledWith(
+    "/api/tags",
+    expect.objectContaining({ body: JSON.stringify({ name: "React" }) })
+  );
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(input).toHaveValue("");
+});

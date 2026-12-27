@@ -1,3 +1,4 @@
+import { tagByIdSchema } from "@/lib/zod/tag";
 import { getErrorMessage } from "@/lib/utils/error";
 import { useState, useEffect, useCallback, ChangeEvent } from "react";
 import { useDeleteTag } from "@/queries/tag";
@@ -26,13 +27,14 @@ export function useDeleteTagModal(isOpen: boolean, onClose: () => void) {
 
   const handleDeleteSubmit = useCallback(
     async (onSuccessCallback: (tagId: string) => void) => {
-      if (!selectedTagId) {
+      const parsed = tagByIdSchema.safeParse({ id: selectedTagId });
+      if (!parsed.success) {
         setValidationError("삭제할 태그를 선택해주세요.");
         return;
       }
       setValidationError("");
       try {
-        await deleteTag(selectedTagId);
+        await deleteTag(parsed.data.id);
       } catch {
         return;
       }
