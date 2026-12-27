@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
     const post = await createPost(parsedBody.data, userEmail);
 
     const data = toPostResponse(post);
-    return NextResponse.json(data, { status: 200 });
+    return NextResponse.json(data, { status: 201 });
   } catch (error) {
     return serverErrorResponse(error, {
       context: "게시글 생성 오류:",

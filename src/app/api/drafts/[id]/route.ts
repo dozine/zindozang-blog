@@ -57,8 +57,7 @@ export async function DELETE(request: NextRequest, { params }: DraftRouteContext
 
     await deleteDraft(parsedParams.data.id, parsedBody.data, userEmail);
 
-    const data = { success: true };
-    return NextResponse.json(data, { status: 200, headers: { "Cache-Control": "no-store" } });
+    return new NextResponse(null, { status: 204, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return draftErrorResponse(error);
   }

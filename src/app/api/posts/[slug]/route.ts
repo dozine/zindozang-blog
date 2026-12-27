@@ -85,8 +85,7 @@ export async function DELETE(_request: NextRequest, { params }: PostRouteContext
 
     await deletePost(parsedParams.data.slug, userEmail);
 
-    const data = { message: "Post deleted" };
-    return NextResponse.json(data, { status: 200 });
+    return new NextResponse(null, { status: 204 });
   } catch (error) {
     return serverErrorResponse(error, {
       context: "게시글 삭제 오류:",

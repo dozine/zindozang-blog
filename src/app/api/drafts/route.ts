@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
 
     const data = toDraftResponse(draft);
     return NextResponse.json(data, {
-      status: 200,
+      status: parsedBody.data.id ? 200 : 201,
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {

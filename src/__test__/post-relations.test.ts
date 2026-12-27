@@ -117,7 +117,8 @@ function expectNoWrites() {
   expect(db.postTag.create).not.toHaveBeenCalled();
   expect(db.postTag.deleteMany).not.toHaveBeenCalled();
 }
-describe.each(operations)("%s 관계 검증", (_name, run) => {
+describe.each(operations)("%s 관계 검증", (name, run) => {
+  const successStatus = name === "게시글 생성" || name === "초안 저장" ? 201 : 200;
   test("없는 카테고리는 쓰기 전에 CATEGORY_NOT_FOUND로 응답한다", async () => {
     db.category.findUnique.mockResolvedValue(null);
     const response = await run(["tag-1"], "missing");
@@ -134,7 +135,7 @@ describe.each(operations)("%s 관계 검증", (_name, run) => {
   });
   test("중복 태그는 한 번만 조회하고 연결한다", async () => {
     const response = await run(["tag-1", "tag-1"], "notes");
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(successStatus);
     expect(db.tag.findMany).toHaveBeenCalledWith({
       where: { id: { in: ["tag-1"] } },
       select: { id: true },
@@ -143,7 +144,7 @@ describe.each(operations)("%s 관계 검증", (_name, run) => {
     expect(db.postTag.create).toHaveBeenCalledWith({ data: { postId: post.id, tagId: "tag-1" } });
   });
   test("미분류와 빈 태그 목록도 저장할 수 있다", async () => {
-    expect((await run([], null)).status).toBe(200);
+    expect((await run([], null)).status).toBe(successStatus);
     expect(db.category.findUnique).not.toHaveBeenCalled();
     expect(db.tag.findMany).not.toHaveBeenCalled();
     expect(db.postTag.create).not.toHaveBeenCalled();

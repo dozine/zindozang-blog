@@ -6,6 +6,7 @@ import type {
   CreatePostResponse,
   PostDetailResponse,
   UpdatePostRequest,
+  UpdatePostResponse,
 } from "@/types/api/post";
 
 export async function fetchPostBySlug(slug: string): Promise<PostDetailResponse> {
@@ -39,7 +40,10 @@ export async function createPost(body: CreatePostRequest): Promise<CreatePostRes
   return data;
 }
 
-export async function updatePost(slug: string, body: UpdatePostRequest): Promise<void> {
+export async function updatePost(
+  slug: string,
+  body: UpdatePostRequest
+): Promise<UpdatePostResponse> {
   const response = await fetch(API_ENDPOINTS.posts.detail(slug), {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
@@ -50,6 +54,9 @@ export async function updatePost(slug: string, body: UpdatePostRequest): Promise
     const message = await readApiError(response, "게시글 수정에 실패했습니다.");
     throw new Error(message);
   }
+
+  const data = await parseApiResponse(response, postResponseSchema);
+  return data;
 }
 
 export async function deletePost(slug: string): Promise<void> {

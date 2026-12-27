@@ -4,7 +4,6 @@ import type {
   updatePostSchema,
   postSlugSchema,
   postListResponseSchema,
-  deletePostResponseSchema,
   postFieldsResponseSchema,
   postAuthorResponseSchema,
   postResponseSchema,
@@ -29,7 +28,8 @@ export type PostDetailResponse = PostResponse;
 export type CreatePostResponse = PostDetailResponse;
 export type UpdatePostResponse = PostResponse;
 
-export type DeletePostResponse = z.infer<typeof deletePostResponseSchema>;
+/** 204 No Content: 응답 본문 없음. */
+export type DeletePostResponse = void;
 
 /** GET, PUT, DELETE /api/posts/[slug]의 경로 파라미터. */
 export type PostSlugRequest = z.infer<typeof postSlugSchema>;

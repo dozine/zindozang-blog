@@ -34,7 +34,7 @@ export async function addCategory(title: string): Promise<CategoryResponse> {
   }
 
   const data = await parseApiResponse(response, createCategoryResponseSchema);
-  return data.category;
+  return data;
 }
 
 export async function deleteCategory(categoryId: DeleteCategoryRequest["id"]): Promise<void> {
@@ -47,5 +47,5 @@ export async function deleteCategory(categoryId: DeleteCategoryRequest["id"]): P
     throw new Error(message);
   }
 
-  // 삭제 성공 시 body가 비어있을 수 있으므로 JSON 파싱 생략
+  // 204 응답은 본문이 없으므로 JSON 파싱 생략
 }

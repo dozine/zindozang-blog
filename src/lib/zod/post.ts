@@ -84,7 +84,6 @@ export const postListResponseSchema = z.object({
   posts: z.array(postResponseSchema),
   count: z.number(),
 });
-export const deletePostResponseSchema = z.object({ message: z.string() });
 
 /** MongoDB skip에 전달할 수 있는 범위의 양의 정수 페이지만 허용한다. */
 export const postListQuerySchema = createPageQuerySchema(POST_PER_PAGE);

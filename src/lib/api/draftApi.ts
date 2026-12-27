@@ -1,9 +1,5 @@
 import { API_ENDPOINTS } from "@/lib/api/endpoints";
-import {
-  draftResponseSchema,
-  draftListResponseSchema,
-  deleteDraftResponseSchema,
-} from "@/lib/zod/draft";
+import { draftResponseSchema, draftListResponseSchema } from "@/lib/zod/draft";
 import { postResponseSchema } from "@/lib/zod/post";
 import { parseApiResponse, readApiError } from "@/lib/zod/response";
 import type {
@@ -92,6 +88,5 @@ export async function deleteDraft(draft: DeleteDraftInput): Promise<DeleteDraftR
     throw new Error(message);
   }
 
-  const data = await parseApiResponse(response, deleteDraftResponseSchema);
-  return data;
+  // 204 응답은 본문이 없으므로 JSON 파싱 생략
 }

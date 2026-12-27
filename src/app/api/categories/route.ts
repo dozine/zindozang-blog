@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
 
     const category = await createCategory(parsedBody.data, userEmail);
 
-    const data = { message: "카테고리 생성 완료", category: toCategoryResponse(category) };
+    const data = toCategoryResponse(category);
     return NextResponse.json(data, { status: 201 });
   } catch (error) {
     return serverErrorResponse(error, {
@@ -63,10 +63,9 @@ export async function DELETE(request: NextRequest) {
       return errorResponse("INVALID_REQUEST", { message: "카테고리 id가 없습니다." });
     }
 
-    const deleted = await deleteCategory(parsedQuery.data.id, userEmail);
+    await deleteCategory(parsedQuery.data.id, userEmail);
 
-    const data = { message: "카테고리 삭제 완료", deleted: toCategoryResponse(deleted) };
-    return NextResponse.json(data, { status: 200 });
+    return new NextResponse(null, { status: 204 });
   } catch (error) {
     return serverErrorResponse(error, {
       context: "카테고리 삭제 오류:",

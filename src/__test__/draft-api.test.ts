@@ -115,7 +115,7 @@ test("초안 목록은 작성자의 DRAFT 글만 가져온다", async () => {
 });
 test("제목이 비어도 Post에 DRAFT로 저장하며 썸네일과 사진 목록을 보존한다", async () => {
   const response = await save(req({ content }));
-  expect(response.status).toBe(200);
+  expect(response.status).toBe(201);
   expect(db.post.create).toHaveBeenCalledWith({
     data: expect.objectContaining({
       title: "",
@@ -237,7 +237,9 @@ test("초안과 태그 관계를 같은 트랜잭션에서 삭제한다", async 
   db.post.findFirst.mockResolvedValue(post);
   db.post.deleteMany.mockResolvedValue({ count: 1 });
   const response = await remove(req({ updatedAt: date.toISOString() }), context);
-  expect(response.status).toBe(200);
+  expect(response.status).toBe(204);
+  expect(await response.text()).toBe("");
+  expect(response.headers.get("Cache-Control")).toBe("no-store");
   expect(db.postTag.deleteMany).toHaveBeenCalledWith({ where: { postId: post.id } });
   expect(db.post.deleteMany).toHaveBeenCalledWith({
     where: { id: post.id, userEmail: email, status: "DRAFT", updatedAt: date },
@@ -259,7 +261,7 @@ test("삭제 요청에 저장 시각이 빠지면 거절한다", async () => {
 test("초안 저장과 게시 전환에 선택한 본문 글꼴을 유지한다", async () => {
   db.post.findUniqueOrThrow.mockResolvedValue({ ...post, fontFamily: "nanum" });
   const saved = await save(req({ content: { ...content, fontFamily: "nanum" } }));
-  expect(saved.status).toBe(200);
+  expect(saved.status).toBe(201);
   expect((await saved.json()).content.fontFamily).toBe("nanum");
   expect(db.post.create).toHaveBeenCalledWith({
     data: expect.objectContaining({ fontFamily: "nanum" }),
@@ -278,7 +280,7 @@ test("초안 저장과 게시 전환에 선택한 본문 글꼴을 유지한다"
 test("직접 입력한 주소를 초안에 보관하고 불러온다", async () => {
   db.post.findUniqueOrThrow.mockResolvedValue({ ...post, draftSlug: "custom-address" });
   const response = await save(req({ content: { ...content, slugInput: "custom-address" } }));
-  expect(response.status).toBe(200);
+  expect(response.status).toBe(201);
   expect(db.post.create).toHaveBeenCalledWith({
     data: expect.objectContaining({
       draftSlug: "custom-address",

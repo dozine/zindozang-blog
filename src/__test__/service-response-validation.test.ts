@@ -1,6 +1,7 @@
 import { fetchCategories, addCategory, deleteCategory } from "@/lib/api/categoryApi";
 import { fetchAvailableTags, createTag, deleteTag } from "@/lib/api/tagApi";
 import { createPost, fetchPostBySlug, updatePost, deletePost } from "@/lib/api/postApi";
+import { deleteDraft } from "@/lib/api/draftApi";
 import { trackVisitor, fetchVisitorStats } from "@/lib/api/visitorApi";
 
 const mockFetch = jest.fn();
@@ -10,6 +11,21 @@ const jsonResponse = (data: unknown, status = 200) => ({
   status,
   json: async () => data,
 });
+
+const post = {
+  fontFamily: "serif",
+  id: "1",
+  createdAt: "2026-01-01T00:00:00.000Z",
+  slug: "hello",
+  title: "Hello",
+  desc: "Body",
+  img: [],
+  views: 1,
+  isPublished: true,
+  catSlug: null,
+  tags: [],
+  user: { id: "u", name: null, image: null },
+};
 
 beforeEach(() => {
   mockFetch.mockReset();
@@ -33,13 +49,13 @@ test("카테고리 조회는 유효한 응답만 반환한다", async () => {
 });
 
 test("카테고리 생성의 잘못된 성공 응답은 실패로 처리한다", async () => {
-  mockFetch.mockResolvedValue(jsonResponse({ message: "ok", category: { id: 1 } }, 201));
+  mockFetch.mockResolvedValue(jsonResponse({ id: 1 }, 201));
   await expect(addCategory("notes")).rejects.toThrow("서버 응답 형식이 올바르지 않습니다.");
 });
 
 test("카테고리 생성은 전달받은 이름을 전송하고 응답 데이터를 반환한다", async () => {
   const category = { id: "1", slug: "notes", title: "notes", img: null };
-  mockFetch.mockResolvedValueOnce(jsonResponse({ message: "ok", category }, 201));
+  mockFetch.mockResolvedValueOnce(jsonResponse(category, 201));
   await expect(addCategory("notes")).resolves.toEqual(category);
   expect(mockFetch).toHaveBeenCalledWith(
     "/api/categories",
@@ -102,20 +118,6 @@ test("태그 삭제는 빈 성공 응답을 허용하고 HTTP 실패는 예외�
 });
 
 test("게시글 조회와 생성은 응답의 필수 필드를 검사한다", async () => {
-  const post = {
-    fontFamily: "serif",
-    id: "1",
-    createdAt: "2026-01-01T00:00:00.000Z",
-    slug: "hello",
-    title: "Hello",
-    desc: "Body",
-    img: [],
-    views: 1,
-    isPublished: true,
-    catSlug: null,
-    tags: [],
-    user: { id: "u", name: null, image: null },
-  };
   mockFetch.mockResolvedValueOnce(jsonResponse(post));
   await expect(fetchPostBySlug("hello")).resolves.toEqual(post);
   mockFetch.mockResolvedValueOnce(jsonResponse({ slug: "hello" }, 201));
@@ -124,9 +126,13 @@ test("게시글 조회와 생성은 응답의 필수 필드를 검사한다", as
   );
 });
 
-test("이미 완료된 게시글 수정은 응답 본문 없이도 성공으로 처리한다", async () => {
-  mockFetch.mockResolvedValue({ ok: true, status: 200, json: jest.fn() });
-  await expect(updatePost("hello", { title: "Hello", desc: "Body" })).resolves.toBeUndefined();
+test("게시글 수정은 응답 데이터를 검증해서 반환한다", async () => {
+  mockFetch.mockResolvedValueOnce(jsonResponse(post));
+  await expect(updatePost("hello", { title: "Hello", desc: "Body" })).resolves.toEqual(post);
+  mockFetch.mockResolvedValueOnce(jsonResponse({ slug: "hello" }));
+  await expect(updatePost("hello", { title: "Hello", desc: "Body" })).rejects.toThrow(
+    "서버 응답 형식이 올바르지 않습니다."
+  );
 });
 
 test("방문자 통계와 방문 기록의 응답을 각각 검증한다", async () => {
@@ -146,7 +152,7 @@ test("오류 응답 형식이 잘못되어도 요청별 기본 오류를 표시�
 });
 
 test("동적 경로와 쿼리 값의 특수 문자를 인코딩해 전송한다", async () => {
-  mockFetch.mockResolvedValue({ ok: true, status: 200 });
+  mockFetch.mockResolvedValue(jsonResponse(post));
 
   await updatePost("한글/제목?#", { title: "제목", desc: "본문" });
   expect(mockFetch).toHaveBeenLastCalledWith(
@@ -201,4 +207,16 @@ test.each([
 ])("방문자 API의 잘못된 오류 응답은 기본 메시지를 사용한다", async (request, message) => {
   mockFetch.mockResolvedValueOnce(jsonResponse({ message: 123 }, 500));
   await expect(request()).rejects.toThrow(message);
+});
+
+test.each([
+  ["카테고리", () => deleteCategory("1")],
+  ["태그", () => deleteTag("1")],
+  ["게시글", () => deletePost("hello")],
+  ["초안", () => deleteDraft({ id: "1", updatedAt: null })],
+])("%s 삭제는 204 본문을 JSON으로 읽지 않는다", async (_name, remove) => {
+  const json = jest.fn().mockRejectedValue(new Error("204에는 본문이 없습니다."));
+  mockFetch.mockResolvedValueOnce({ ok: true, status: 204, json });
+  await expect(remove()).resolves.toBeUndefined();
+  expect(json).not.toHaveBeenCalled();
 });

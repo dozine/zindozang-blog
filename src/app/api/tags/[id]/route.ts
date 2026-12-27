@@ -47,8 +47,7 @@ export async function DELETE(_request: NextRequest, { params }: TagRouteContext)
 
     await deleteTag(parsedParams.data.id, userEmail);
 
-    const data = { message: "태그가 삭제되었습니다." };
-    return NextResponse.json(data, { status: 200 });
+    return new NextResponse(null, { status: 204 });
   } catch (error) {
     return serverErrorResponse(error, {
       context: "태그 삭제 오류:",

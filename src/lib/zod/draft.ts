@@ -29,4 +29,3 @@ export const draftResponseSchema = z.object({
 
 export const draftListResponseSchema = z.array(draftResponseSchema);
 export const draftIdSchema = z.object({ id: draftIdValueSchema });
-export const deleteDraftResponseSchema = z.object({ success: z.literal(true) });
