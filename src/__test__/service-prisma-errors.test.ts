@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import prisma from "@/lib/db/prisma";
 import { ServerError } from "@/server/errors/serverError";
 import { createCategory, deleteCategory } from "@/server/categories/categoryService";
-import { createTag, deleteTag } from "@/server/tags/tagService";
+import { createTag, deleteTag, DuplicateTagError } from "@/server/tags/tagService";
 import { getPost, createPost, updatePost, deletePost } from "@/server/posts/postService";
 import {
   listDrafts,
@@ -227,4 +227,32 @@ test("초안 삭제는 P2002를 게시글 중복 오류로 변환하지 않는�
   const error = prismaError("P2002");
   jest.mocked(prisma.$transaction).mockRejectedValueOnce(error);
   await expect(deleteDraft("draft-1", { updatedAt: null }, email)).rejects.toBe(error);
+});
+
+test("태그 동시 생성의 P2002는 재조회한 기존 태그를 담아 전달한다", async () => {
+  const tag = { id: "tag-1", name: "React" };
+  jest.mocked(prisma.tag.findUnique).mockResolvedValueOnce(null).mockResolvedValueOnce(tag);
+  jest.mocked(prisma.tag.create).mockRejectedValueOnce(prismaError("P2002"));
+
+  const failure = createTag({ name: " React " }, email);
+  await expect(failure).rejects.toBeInstanceOf(DuplicateTagError);
+  await expect(failure).rejects.toMatchObject({ code: "TAG_ALREADY_EXISTS", existingTag: tag });
+  expect(prisma.tag.findUnique).toHaveBeenNthCalledWith(1, { where: { name: "React" } });
+  expect(prisma.tag.findUnique).toHaveBeenNthCalledWith(2, { where: { name: "React" } });
+  expect(prisma.tag.create).toHaveBeenCalledTimes(1);
+});
+
+test("P2002 이후 기존 태그가 사라졌으면 일반 중복 오류를 유지한다", async () => {
+  jest.mocked(prisma.tag.create).mockRejectedValueOnce(prismaError("P2002"));
+  const failure = createTag({ name: "React" }, email);
+  await expect(failure).rejects.toMatchObject({ code: "TAG_ALREADY_EXISTS" });
+  await expect(failure).rejects.not.toBeInstanceOf(DuplicateTagError);
+  expect(prisma.tag.findUnique).toHaveBeenCalledTimes(2);
+});
+
+test("중복 태그 재조회 자체가 실패하면 해당 오류를 그대로 전달한다", async () => {
+  const error = new Error("lookup failed");
+  jest.mocked(prisma.tag.findUnique).mockResolvedValueOnce(null).mockRejectedValueOnce(error);
+  jest.mocked(prisma.tag.create).mockRejectedValueOnce(prismaError("P2002"));
+  await expect(createTag({ name: "React" }, email)).rejects.toBe(error);
 });

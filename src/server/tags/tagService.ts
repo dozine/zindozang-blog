@@ -57,6 +57,9 @@ export async function createTag(input: CreateTagRequest, email?: string | null):
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       if (error.code === "P2002") {
+        // 사전 조회 이후 다른 요청이 생성한 태그도 선택할 수 있도록 다시 확인한다.
+        const existing = await findTagByName(parsed.data.name);
+        if (existing) throw new DuplicateTagError(existing);
         throw new ServerError("TAG_ALREADY_EXISTS");
       }
     }

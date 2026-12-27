@@ -892,3 +892,23 @@ test("게시글 삭제는 204와 빈 본문을 반환한다", async () => {
   expect(await response.text()).toBe("");
   expect(db.post.delete).toHaveBeenCalled();
 });
+
+test("태그 동시 생성 충돌도 409 응답에 기존 태그의 공개 필드를 담는다", async () => {
+  db.tag.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(tag);
+  db.tag.create.mockRejectedValueOnce(
+    new Prisma.PrismaClientKnownRequestError("duplicate", {
+      code: "P2002",
+      clientVersion: "test",
+    })
+  );
+
+  const response = await createTag(request("POST", { name: " React " }));
+  expect(response.status).toBe(409);
+  expect(await response.json()).toEqual({
+    code: "TAG_ALREADY_EXISTS",
+    message: "이미 존재하는 태그 이름입니다.",
+    data: { existingTag: publicTag },
+  });
+  expect(db.tag.findUnique).toHaveBeenCalledTimes(2);
+  expect(db.tag.create).toHaveBeenCalledTimes(1);
+});
