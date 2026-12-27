@@ -1,8 +1,10 @@
 "use client";
-import React, { useRef, type FormEvent } from "react";
+import React, { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import Modal from "../Modal";
 import type { TagWithPostCount } from "@/types/tag";
-import { useDeleteTagModal } from "@/hooks/tag/useDeleteTagModal";
+import { useDeleteTag } from "@/queries/tag";
+import { tagByIdSchema } from "@/lib/zod/tag";
+import { getErrorMessage } from "@/lib/utils/error";
 
 interface DeleteTagModalProps {
   isOpen: boolean;
@@ -12,23 +14,53 @@ interface DeleteTagModalProps {
 }
 
 const DeleteTagModal = ({ isOpen, onClose, onSuccessDelete, tags }: DeleteTagModalProps) => {
+  const [selectedTagId, setSelectedTagId] = useState("");
+  const [validationError, setValidationError] = useState("");
   const {
-    selectedTagId,
-    isLoading,
-    error,
-
-    handleTagSelectChange,
-    handleDeleteSubmit,
-  } = useDeleteTagModal(isOpen, onClose);
-
+    mutateAsync: deleteTag,
+    isPending: isLoading,
+    isError,
+    error: mutationError,
+    reset,
+  } = useDeleteTag();
   const submitting = useRef(false);
+  const error =
+    validationError ||
+    (isError ? getErrorMessage(mutationError, "삭제 중 오류가 발생했습니다.") : "");
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    if (!isOpen) {
+      setSelectedTagId("");
+      setValidationError("");
+      reset();
+    }
+  }, [isOpen, reset]);
+
+  function handleTagSelectChange(event: ChangeEvent<HTMLSelectElement>) {
+    setSelectedTagId(event.target.value);
+    setValidationError("");
+    reset();
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isLoading || submitting.current) return;
+    const parsed = tagByIdSchema.safeParse({ id: selectedTagId });
+    if (!parsed.success) {
+      setValidationError("삭제할 태그를 선택해주세요.");
+      return;
+    }
+    setValidationError("");
     submitting.current = true;
     try {
-      await handleDeleteSubmit(onSuccessDelete);
+      try {
+        await deleteTag(parsed.data.id);
+      } catch {
+        return;
+      }
+      onSuccessDelete(parsed.data.id);
+      setSelectedTagId("");
+      onClose();
     } finally {
       submitting.current = false;
     }
@@ -36,7 +68,7 @@ const DeleteTagModal = ({ isOpen, onClose, onSuccessDelete, tags }: DeleteTagMod
 
   return (
     <Modal isOpen={isOpen} onClose={onClose}>
-      <form aria-label="태그 삭제" onSubmit={submit} noValidate>
+      <form aria-label="태그 삭제" onSubmit={handleSubmit} noValidate>
         <h3>🗑️ 삭제할 태그를 선택해주세요</h3>
         <select
           name="id"

@@ -1,7 +1,9 @@
 "use client";
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Modal from "../Modal";
-import { usePostDeleteModal } from "@/hooks/post/useDeletePostModal";
+import { useDeletePost } from "@/queries/post";
+import { postSlugSchema } from "@/lib/zod/post";
+import { getErrorMessage } from "@/lib/utils/error";
 
 interface PostDeleteModalProps {
   isOpen: boolean;
@@ -11,18 +13,58 @@ interface PostDeleteModalProps {
 }
 
 const PostDeleteModal = ({ isOpen, onClose, slug, onSuccess }: PostDeleteModalProps) => {
-  const { isLoading, error, handleDeleteConfirm } = usePostDeleteModal({
-    slug,
-    isOpen,
-    onSuccess,
-    onClose,
-  });
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const {
+    mutateAsync: deletePost,
+    isPending: isLoading,
+    isError,
+    error: mutationError,
+    reset,
+  } = useDeletePost();
+  const submitting = useRef(false);
+  const error =
+    validationError ||
+    (isError ? getErrorMessage(mutationError, "삭제 중 오류가 발생했습니다.") : null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setValidationError(null);
+      reset();
+    }
+  }, [isOpen, reset]);
+
+  async function handleDeleteConfirm() {
+    if (isLoading || submitting.current) return;
+    const parsed = postSlugSchema.safeParse({ slug });
+    if (!parsed.success) {
+      setValidationError("삭제할 게시글 주소가 없습니다.");
+      return;
+    }
+    setValidationError(null);
+    submitting.current = true;
+    try {
+      try {
+        await deletePost(parsed.data.slug);
+      } catch {
+        return;
+      }
+      alert("삭제되었습니다.");
+      onSuccess();
+      onClose();
+    } finally {
+      submitting.current = false;
+    }
+  }
 
   return (
     <Modal isOpen={isOpen} onClose={onClose}>
       <h3>정말 이 포스트를 삭제하시겠습니까?</h3>
       <p>이 작업은 되돌릴 수 없습니다.</p>
-      {error && <p style={{ color: "red", marginTop: "10px" }}>오류: {error}</p>}
+      {error && (
+        <p role="alert" style={{ color: "red", marginTop: "10px" }}>
+          오류: {error}
+        </p>
+      )}
 
       <div
         style={{

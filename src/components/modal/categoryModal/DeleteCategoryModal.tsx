@@ -1,8 +1,10 @@
 "use client";
-import React, { useRef, type FormEvent } from "react";
+import React, { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import Modal from "../Modal";
 import type { CategoryData } from "@/types/category";
-import { useDeleteCategoryModal } from "@/hooks/category/useDeleteCategoryModal";
+import { useDeleteCategory } from "@/queries/category";
+import { deleteCategorySchema } from "@/lib/zod/category";
+import { getErrorMessage } from "@/lib/utils/error";
 
 interface DeleteCategoryModalProps {
   isOpen: boolean;
@@ -17,17 +19,56 @@ const DeleteCategoryModal = ({
   onSuccess,
   categories,
 }: DeleteCategoryModalProps) => {
-  const { selectedCategoryId, isLoading, error, handleCategorySelectChange, handleDeleteSubmit } =
-    useDeleteCategoryModal({ onSuccess, onClose, isOpen });
-
+  const [selectedCategoryId, setSelectedCategoryId] = useState("");
+  const [localError, setLocalError] = useState<string | null>(null);
+  const {
+    mutateAsync: deleteCategory,
+    isPending: isLoading,
+    isError,
+    error: mutationError,
+    reset,
+  } = useDeleteCategory();
   const submitting = useRef(false);
+  const error =
+    localError || (isError ? getErrorMessage(mutationError, "삭제 중 오류가 발생했습니다.") : null);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    if (!isOpen) {
+      setSelectedCategoryId("");
+      setLocalError(null);
+      reset();
+    }
+  }, [isOpen, reset]);
+
+  function handleCategorySelectChange(event: ChangeEvent<HTMLSelectElement>) {
+    setSelectedCategoryId(event.target.value);
+    setLocalError(null);
+    reset();
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isLoading || submitting.current) return;
+    const parsed = deleteCategorySchema.safeParse({ id: selectedCategoryId });
+    if (!parsed.success) {
+      setLocalError("삭제할 카테고리를 선택해주세요.");
+      return;
+    }
+    setLocalError(null);
     submitting.current = true;
     try {
-      await handleDeleteSubmit();
+      try {
+        await deleteCategory(parsed.data.id);
+      } catch {
+        return;
+      }
+      try {
+        await onSuccess();
+        setSelectedCategoryId("");
+        onClose();
+      } catch (error) {
+        setLocalError(getErrorMessage(error, "삭제 후 화면을 갱신할 수 없습니다."));
+      }
     } finally {
       submitting.current = false;
     }
@@ -35,7 +76,7 @@ const DeleteCategoryModal = ({
 
   return (
     <Modal isOpen={isOpen} onClose={onClose}>
-      <form aria-label="카테고리 삭제" onSubmit={submit} noValidate>
+      <form aria-label="카테고리 삭제" onSubmit={handleSubmit} noValidate>
         <h3>삭제할 카테고리를 선택해주세요</h3>
         <select
           name="id"
