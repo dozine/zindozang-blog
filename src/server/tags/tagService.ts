@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { createTagSchema } from "@/lib/zod/tag";
+import { createTagSchema, tagByIdSchema } from "@/lib/zod/tag";
 import {
   findAllTagsWithTotalPostCount,
   findAllTagsWithPostCount,
@@ -32,6 +32,9 @@ export async function listTags(): Promise<TagWithPostCount[]> {
 }
 
 export async function getTag(id: string): Promise<TagWithPosts> {
+  const parsed = tagByIdSchema.safeParse({ id });
+  if (!parsed.success) throw new ServerError("INVALID_REQUEST");
+
   const tag = await findTagWithPostsById(id);
 
   if (!tag) {
@@ -40,12 +43,13 @@ export async function getTag(id: string): Promise<TagWithPosts> {
   return tag;
 }
 
-export async function createTag({ name }: CreateTagRequest, email?: string | null): Promise<Tag> {
+export async function createTag(input: CreateTagRequest, email?: string | null): Promise<Tag> {
   requireAdmin(email);
 
+  const parsed = createTagSchema.safeParse(input);
+  if (!parsed.success) throw new ServerError("INVALID_REQUEST");
+
   try {
-    const parsed = createTagSchema.safeParse({ name });
-    if (!parsed.success) throw new ServerError("INVALID_REQUEST");
     const normalizedName = parsed.data.name;
     const existing = await findTagByName(normalizedName);
     if (existing) throw new DuplicateTagError(existing);
@@ -64,6 +68,8 @@ export async function createTag({ name }: CreateTagRequest, email?: string | nul
 /** 게시글은 보존하고 태그 연결과 태그를 함께 삭제한다. */
 export async function deleteTag(id: string, email?: string | null): Promise<void> {
   requireAdmin(email);
+  const parsed = tagByIdSchema.safeParse({ id });
+  if (!parsed.success) throw new ServerError("INVALID_REQUEST");
 
   try {
     await prisma.$transaction(async (tx) => {

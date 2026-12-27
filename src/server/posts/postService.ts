@@ -1,3 +1,4 @@
+import { createPostSchema, updatePostSchema, postSlugSchema } from "@/lib/zod/post";
 import { isValidPagination } from "@/lib/zod/pagination";
 import {
   findPosts,
@@ -98,6 +99,9 @@ export async function listPosts(
 
 /** 초안을 제외하고 열람 권한을 확인한 뒤 조회수를 증가시킨다. */
 export async function getPost(slug: string, userEmail?: string | null): Promise<PostData> {
+  const parsed = postSlugSchema.safeParse({ slug });
+  if (!parsed.success) throw new ServerError("INVALID_REQUEST");
+
   try {
     const post = await findPostBySlug(slug);
     if (!post || post.status === "DRAFT") throw new ServerError("POST_NOT_FOUND");
@@ -115,10 +119,13 @@ export async function getPost(slug: string, userEmail?: string | null): Promise<
 }
 
 export async function createPost(
-  body: CreatePostRequest,
+  input: CreatePostRequest,
   userEmail?: string | null
 ): Promise<PostData> {
   requireAdmin(userEmail);
+  const parsed = createPostSchema.safeParse(input);
+  if (!parsed.success) throw new ServerError("INVALID_REQUEST");
+  const body = parsed.data;
 
   try {
     const safeImg: string[] = Array.isArray(body.img) ? body.img : body.img ? [body.img] : [];
@@ -166,10 +173,15 @@ export async function createPost(
 
 export async function updatePost(
   slug: string,
-  body: UpdatePostRequest,
+  input: UpdatePostRequest,
   userEmail?: string | null
 ): Promise<PostData> {
   requireAdmin(userEmail);
+  const parsedParams = postSlugSchema.safeParse({ slug });
+  if (!parsedParams.success) throw new ServerError("INVALID_REQUEST");
+  const parsed = updatePostSchema.safeParse(input);
+  if (!parsed.success) throw new ServerError("INVALID_REQUEST");
+  const body = parsed.data;
 
   try {
     const { title, desc, img, tags, isPublished, catSlug } = body;
@@ -248,6 +260,8 @@ export async function updatePost(
 
 export async function deletePost(slug: string, userEmail?: string | null): Promise<void> {
   requireAdmin(userEmail);
+  const parsed = postSlugSchema.safeParse({ slug });
+  if (!parsed.success) throw new ServerError("INVALID_REQUEST");
 
   try {
     const post = await findPostBySlug(slug);

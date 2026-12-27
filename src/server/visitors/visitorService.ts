@@ -1,3 +1,5 @@
+import { trackVisitorRequestSchema } from "@/lib/zod/visitor";
+import { ServerError } from "@/server/errors/serverError";
 import {
   findVisitorsByDate,
   findVisitorsInRange,
@@ -53,7 +55,10 @@ export async function trackVisitor(
   origin: string,
   today = getVisitorDay().date
 ): Promise<TrackVisitorResponse> {
-  const attribution = normalizeVisitorAttribution(input, origin);
+  const parsed = trackVisitorRequestSchema.safeParse(input);
+  if (!parsed.success) throw new ServerError("INVALID_REQUEST");
+
+  const attribution = normalizeVisitorAttribution(parsed.data, origin);
   const result: TrackVisitorResponse = await withRetry(() =>
     prisma.$transaction(async (tx) => {
       const todayVisitor = await incrementDailyVisitors(tx, today);

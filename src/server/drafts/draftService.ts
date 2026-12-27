@@ -1,3 +1,9 @@
+import {
+  draftIdSchema,
+  saveDraftSchema,
+  publishDraftSchema,
+  deleteDraftSchema,
+} from "@/lib/zod/draft";
 import { Prisma } from "@prisma/client";
 import { validatePostRelations } from "@/server/posts/postService";
 import {
@@ -44,9 +50,11 @@ export async function saveDraft(
   email?: string | null
 ): Promise<PostWithTagRelations> {
   requireAdmin(email);
+  const parsed = saveDraftSchema.safeParse(input);
+  if (!parsed.success) throw new ServerError("INVALID_REQUEST");
 
   try {
-    const { id, updatedAt, content } = input;
+    const { id, updatedAt, content } = parsed.data;
     const data = {
       title: content.title,
       draftSlug: content.slugInput || null,
@@ -90,6 +98,8 @@ export async function saveDraft(
 
 export async function getDraft(id: string, email?: string | null): Promise<PostWithTagRelations> {
   requireAdmin(email);
+  const parsedParams = draftIdSchema.safeParse({ id });
+  if (!parsedParams.success) throw new ServerError("INVALID_REQUEST");
 
   try {
     const post = await findDraftById(id, email);
@@ -112,13 +122,17 @@ export async function deleteDraft(
   email?: string | null
 ): Promise<void> {
   requireAdmin(email);
+  const parsedParams = draftIdSchema.safeParse({ id });
+  if (!parsedParams.success) throw new ServerError("INVALID_REQUEST");
+  const parsed = deleteDraftSchema.safeParse(input);
+  if (!parsed.success) throw new ServerError("INVALID_REQUEST");
 
   try {
     await prisma.$transaction(async (tx) => {
       const draft = await findDraftForDeletion(tx, id, email);
       if (!draft) throw new ServerError("DRAFT_NOT_FOUND");
       await deleteDraftTags(tx, id);
-      const result = await removeDraftVersion(tx, id, email, input.updatedAt);
+      const result = await removeDraftVersion(tx, id, email, parsed.data.updatedAt);
       if (result.count !== 1) throw new ServerError("DRAFT_CONFLICT");
     });
   } catch (error) {
@@ -134,10 +148,15 @@ export async function deleteDraft(
 
 export async function publishDraft(
   id: string,
-  body: PublishDraftRequest,
+  input: PublishDraftRequest,
   email?: string | null
 ): Promise<PostData> {
   requireAdmin(email);
+  const parsedParams = draftIdSchema.safeParse({ id });
+  if (!parsedParams.success) throw new ServerError("INVALID_REQUEST");
+  const parsed = publishDraftSchema.safeParse(input);
+  if (!parsed.success) throw new ServerError("INVALID_REQUEST");
+  const body = parsed.data;
 
   try {
     const post = await prisma.$transaction(async (tx) => {

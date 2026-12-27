@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { createCategorySchema } from "@/lib/zod/category";
+import { createCategorySchema, deleteCategorySchema } from "@/lib/zod/category";
 import { requireAdmin } from "@/server/auth";
 import prisma from "@/lib/db/prisma";
 import { ServerError } from "@/server/errors/serverError";
@@ -25,9 +25,10 @@ export async function createCategory(
 ): Promise<Category> {
   requireAdmin(email);
 
+  const parsed = createCategorySchema.safeParse(input);
+  if (!parsed.success) throw new ServerError("INVALID_REQUEST");
+
   try {
-    const parsed = createCategorySchema.safeParse(input);
-    if (!parsed.success) throw new ServerError("INVALID_REQUEST");
     const { title, img } = parsed.data;
     const slug = title
       .toLowerCase()
@@ -51,6 +52,8 @@ export async function createCategory(
 /** 게시글을 보존하고 분류만 해제한다. */
 export async function deleteCategory(id: string, email?: string | null): Promise<Category> {
   requireAdmin(email);
+  const parsed = deleteCategorySchema.safeParse({ id });
+  if (!parsed.success) throw new ServerError("INVALID_REQUEST");
 
   try {
     const category = await findCategoryById(id);
