@@ -70,8 +70,6 @@ export function usePostSubmission({ isEditing, editSlug, draft, uploading }: Sub
     const validation = updatePostSchema.safeParse(toPostFields(content));
     if (!validation.success)
       return { status: "invalid", message: validation.error.issues[0].message };
-    if (content.tags.length > 5)
-      return { status: "invalid", message: "태그는 최대 5개까지만 추가할 수 있습니다." };
     if (isEditing && !postSlugSchema.safeParse({ slug: editSlug }).success)
       return { status: "invalid", message: "수정할 게시글의 slug가 없습니다." };
     if (!isEditing) {

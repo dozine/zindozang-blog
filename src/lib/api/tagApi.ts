@@ -1,5 +1,9 @@
 import { API_ENDPOINTS } from "@/lib/api/endpoints";
-import { tagListResponseSchema, tagResponseSchema } from "@/lib/zod/tag";
+import {
+  tagListResponseSchema,
+  tagResponseSchema,
+  duplicateTagResponseSchema,
+} from "@/lib/zod/tag";
 import { parseApiResponse, readApiError } from "@/lib/zod/response";
 import type {
   CreateTagRequest,
@@ -36,18 +40,9 @@ export async function createTag(name: string): Promise<CreateTagResult> {
   // 중복 태그는 선택 화면에서 사용할 수 있도록 기존 태그를 반환한다.
   if (response.status === 409) {
     const errorBody: unknown = await response.json().catch(() => null);
-    const existing = tagResponseSchema.safeParse(
-      typeof errorBody === "object" &&
-        errorBody !== null &&
-        "data" in errorBody &&
-        typeof errorBody.data === "object" &&
-        errorBody.data !== null &&
-        "existingTag" in errorBody.data
-        ? errorBody.data.existingTag
-        : undefined
-    );
-    if (existing.success) {
-      return { status: "existing", tag: existing.data };
+    const duplicate = duplicateTagResponseSchema.safeParse(errorBody);
+    if (duplicate.success && duplicate.data.data) {
+      return { status: "existing", tag: duplicate.data.data.existingTag };
     }
 
     const message =

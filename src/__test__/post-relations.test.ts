@@ -119,6 +119,25 @@ function expectNoWrites() {
 }
 describe.each(operations)("%s 관계 검증", (name, run) => {
   const successStatus = name === "게시글 생성" || name === "초안 저장" ? 201 : 200;
+  test("태그 6개는 DB 작업 전에 거절한다", async () => {
+    const tags = Array.from({ length: 6 }, (_, i) => `tag-${i}`);
+    const response = await run(tags, null);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      code: "INVALID_REQUEST",
+      message: "태그는 최대 5개까지만 추가할 수 있습니다.",
+    });
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expectNoWrites();
+  });
+
+  test("태그 5개까지는 저장할 수 있다", async () => {
+    const tags = Array.from({ length: 5 }, (_, i) => `tag-${i}`);
+    const response = await run(tags, null);
+    expect(response.status).toBe(successStatus);
+    expect(db.postTag.create).toHaveBeenCalledTimes(5);
+  });
+
   test("없는 카테고리는 쓰기 전에 CATEGORY_NOT_FOUND로 응답한다", async () => {
     db.category.findUnique.mockResolvedValue(null);
     const response = await run(["tag-1"], "missing");

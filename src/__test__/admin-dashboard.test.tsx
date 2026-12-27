@@ -162,7 +162,11 @@ test("태그 선택용 mutation이 기존 태그를 반환해도 어드민에서
   jest.mocked(fetch).mockResolvedValue({
     ok: false,
     status: 409,
-    json: async () => ({ data: { existingTag: { id: "tag-1", name: "React" } } }),
+    json: async () => ({
+      code: "TAG_ALREADY_EXISTS",
+      message: "이미 존재하는 태그 이름입니다.",
+      data: { existingTag: { id: "tag-1", name: "React" } },
+    }),
   } as Response);
   render(<AdminTaxonomies categories={props.categories} tags={props.tags} />);
   const input = screen.getAllByLabelText("이름")[1];

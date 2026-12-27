@@ -1,6 +1,7 @@
 import type { PostFont } from "@/types/post";
 
 export const POST_PER_PAGE = 12;
+export const MAX_POST_TAGS = 5;
 
 export const DEFAULT_POST_FONT = "serif";
 export const POST_FONTS = {

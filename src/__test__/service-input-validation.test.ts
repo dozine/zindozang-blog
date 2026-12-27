@@ -29,7 +29,39 @@ afterEach(() => {
   else process.env.MYEMAIL = originalAdminEmail;
 });
 
+const tooManyTags = Array.from({ length: 6 }, (_, i) => `tag-${i}`);
+const draftContent = {
+  title: "",
+  value: "",
+  slugInput: "",
+  fontFamily: "serif" as const,
+  uploadedImages: [],
+  thumbnailImg: "",
+  catSlug: "",
+  isPublished: false,
+  tagInput: "",
+  tags: tooManyTags.map((id) => ({ id, name: id })),
+};
+
 const invalidCases: Array<[string, () => Promise<unknown>]> = [
+  [
+    "게시글 생성: 태그 6개",
+    () => createPost({ title: "Title", desc: "Body", tags: tooManyTags }, email),
+  ],
+  [
+    "게시글 수정: 태그 6개",
+    () => updatePost("hello", { title: "Title", desc: "Body", tags: tooManyTags }, email),
+  ],
+  ["초안 저장: 태그 6개", () => saveDraft({ content: draftContent }, email)],
+  [
+    "초안 발행: 태그 6개",
+    () =>
+      publishDraft(
+        "draft-1",
+        { title: "Title", desc: "Body", tags: tooManyTags, updatedAt: null },
+        email
+      ),
+  ],
   ["카테고리 생성: 빈 이름", () => createCategory({ title: " " }, email)],
   ["카테고리 삭제: 빈 ID", () => deleteCategory(" ", email)],
   ["태그 생성: 빈 이름", () => createTag({ name: " " }, email)],

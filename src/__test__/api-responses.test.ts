@@ -2,6 +2,7 @@
 import { publishedPostWhere } from "@/lib/data/postStatus";
 import { Prisma } from "@prisma/client";
 import { NextRequest } from "next/server";
+import { duplicateTagResponseSchema } from "@/lib/zod/tag";
 import prisma from "@/lib/db/prisma";
 import { getAuthSession } from "@/server/auth/session";
 import { GET as listPosts, POST as createPost } from "@/app/api/posts/route";
@@ -904,7 +905,9 @@ test("태그 동시 생성 충돌도 409 응답에 기존 태그의 공개 필�
 
   const response = await createTag(request("POST", { name: " React " }));
   expect(response.status).toBe(409);
-  expect(await response.json()).toEqual({
+  const body = await response.json();
+  expect(duplicateTagResponseSchema.parse(body)).toEqual(body);
+  expect(body).toEqual({
     code: "TAG_ALREADY_EXISTS",
     message: "이미 존재하는 태그 이름입니다.",
     data: { existingTag: publicTag },

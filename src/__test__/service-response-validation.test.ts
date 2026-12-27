@@ -220,3 +220,30 @@ test.each([
   await expect(remove()).resolves.toBeUndefined();
   expect(json).not.toHaveBeenCalled();
 });
+
+test("다른 409 오류에 existingTag가 있어도 태그 중복 결과로 처리하지 않는다", async () => {
+  mockFetch.mockResolvedValueOnce(
+    jsonResponse(
+      {
+        code: "OTHER_CONFLICT",
+        message: "다른 충돌입니다.",
+        data: { existingTag: { id: "1", name: "React" } },
+      },
+      409
+    )
+  );
+  await expect(createTag("React")).rejects.toThrow("다른 충돌입니다.");
+});
+
+test("기존 태그 정보 없는 표준 중복 응답은 서버 메시지를 전달한다", async () => {
+  mockFetch.mockResolvedValueOnce(
+    jsonResponse(
+      {
+        code: "TAG_ALREADY_EXISTS",
+        message: "이미 존재하는 태그 이름입니다.",
+      },
+      409
+    )
+  );
+  await expect(createTag("React")).rejects.toThrow("이미 존재하는 태그 이름입니다.");
+});
