@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Prisma } from "@prisma/client";
 
 import { requireAdmin } from "@/server/auth";
 import { getAuthSession } from "@/server/auth/session";
@@ -54,12 +53,6 @@ export async function POST(request: NextRequest) {
 
     if (error instanceof ServerError) {
       return errorResponse(error.code);
-    }
-
-    if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (error.code === "P2002") {
-        return errorResponse("TAG_ALREADY_EXISTS");
-      }
     }
 
     console.error("태그 생성 오류:", error);

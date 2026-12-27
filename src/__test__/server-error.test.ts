@@ -63,36 +63,38 @@ test.each([
 test.each([
   ["P2002", "POST_ALREADY_EXISTS"],
   ["P2034", "DRAFT_CONFLICT"],
-])("초안의 DB 오류 매핑을 유지한다: %s", async (dbCode, code) => {
-  jest.mocked(listDrafts).mockRejectedValueOnce(prismaError(dbCode));
+])("Service에서 변환한 초안 오류를 HTTP 응답으로 보낸다: %s", async (_dbCode, code) => {
+  jest.mocked(listDrafts).mockRejectedValueOnce(new ServerError(code as ApiErrorCode));
   const response = await readDrafts();
   expect(response.status).toBe(409);
   expect(await response.json()).toMatchObject({ code });
 });
 
-test("동일한 DB 오류도 호출 도메인의 매핑을 사용한다", async () => {
-  const response = await categoryFailure(prismaError("P2002"));
+test("Service에서 변환한 카테고리 중복 오류를 HTTP 응답으로 보낸다", async () => {
+  const response = await categoryFailure(new ServerError("CATEGORY_ALREADY_EXISTS"));
   expect(response.status).toBe(409);
   expect(await response.json()).toMatchObject({ code: "CATEGORY_ALREADY_EXISTS" });
 });
 
-test.each([new Error("private detail"), prismaError("P2025"), { code: "DRAFT_CONFLICT" }])(
-  "알 수 없거나 매핑되지 않은 예외는 상세 내용을 노출하지 않고 기록한다",
-  async (error) => {
-    const log = jest.spyOn(console, "error").mockImplementation(() => {});
-    try {
-      const response = await categoryFailure(error);
-      expect(response.status).toBe(500);
-      expect(await response.json()).toEqual({
-        code: "INTERNAL_SERVER_ERROR",
-        message: "요청을 처리하지 못했습니다. 잠시 후 다시 시도해주세요.",
-      });
-      expect(log).toHaveBeenCalledWith("카테고리 생성 오류:", error);
-    } finally {
-      log.mockRestore();
-    }
+test.each([
+  new Error("private detail"),
+  prismaError("P2025"),
+  prismaError("P2002"),
+  { code: "DRAFT_CONFLICT" },
+])("알 수 없거나 매핑되지 않은 예외는 상세 내용을 노출하지 않고 기록한다", async (error) => {
+  const log = jest.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const response = await categoryFailure(error);
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "요청을 처리하지 못했습니다. 잠시 후 다시 시도해주세요.",
+    });
+    expect(log).toHaveBeenCalledWith("카테고리 생성 오류:", error);
+  } finally {
+    log.mockRestore();
   }
-);
+});
 
 test.each(Object.keys(API_ERRORS) as ApiErrorCode[])(
   "정의된 서버 오류는 HTTP 상태와 code·message를 유지한다: %s",

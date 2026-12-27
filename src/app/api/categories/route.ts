@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Prisma } from "@prisma/client";
 
 import { requireAdmin } from "@/server/auth";
 import { getAuthSession } from "@/server/auth/session";
@@ -54,12 +53,6 @@ export async function POST(request: NextRequest) {
       return errorResponse(error.code);
     }
 
-    if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (error.code === "P2002") {
-        return errorResponse("CATEGORY_ALREADY_EXISTS");
-      }
-    }
-
     console.error("카테고리 생성 오류:", error);
     return errorResponse("INTERNAL_SERVER_ERROR");
   }
@@ -83,12 +76,6 @@ export async function DELETE(request: NextRequest) {
   } catch (error) {
     if (error instanceof ServerError) {
       return errorResponse(error.code);
-    }
-
-    if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (error.code === "P2025") {
-        return errorResponse("CATEGORY_NOT_FOUND");
-      }
     }
 
     console.error("카테고리 삭제 오류:", error);

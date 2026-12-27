@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Prisma } from "@prisma/client";
 
 import { requireAdmin } from "@/server/auth";
 import { getAuthSession } from "@/server/auth/session";
@@ -57,12 +56,6 @@ export async function DELETE(_request: NextRequest, { params }: TagRouteContext)
   } catch (error) {
     if (error instanceof ServerError) {
       return errorResponse(error.code);
-    }
-
-    if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (error.code === "P2025") {
-        return errorResponse("TAG_NOT_FOUND");
-      }
     }
 
     console.error("태그 삭제 오류:", error);

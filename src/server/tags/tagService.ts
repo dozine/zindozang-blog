@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { createTagSchema } from "@/lib/zod/tag";
 import {
   findAllTagsWithTotalPostCount,
@@ -41,21 +42,43 @@ export async function getTag(id: string): Promise<TagWithPosts> {
 
 export async function createTag({ name }: CreateTagRequest, email?: string | null): Promise<Tag> {
   requireAdmin(email);
-  const parsed = createTagSchema.safeParse({ name });
-  if (!parsed.success) throw new ServerError("INVALID_REQUEST");
-  const normalizedName = parsed.data.name;
-  const existing = await findTagByName(normalizedName);
-  if (existing) throw new DuplicateTagError(existing);
-  return insertTag(normalizedName);
+
+  try {
+    const parsed = createTagSchema.safeParse({ name });
+    if (!parsed.success) throw new ServerError("INVALID_REQUEST");
+    const normalizedName = parsed.data.name;
+    const existing = await findTagByName(normalizedName);
+    if (existing) throw new DuplicateTagError(existing);
+    return await insertTag(normalizedName);
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === "P2002") {
+        throw new ServerError("TAG_ALREADY_EXISTS");
+      }
+    }
+
+    throw error;
+  }
 }
 
 /** 게시글은 보존하고 태그 연결과 태그를 함께 삭제한다. */
 export async function deleteTag(id: string, email?: string | null): Promise<void> {
   requireAdmin(email);
-  await prisma.$transaction(async (tx) => {
-    await deleteTagRelations(tx, id);
-    await removeTag(tx, id);
-  });
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      await deleteTagRelations(tx, id);
+      await removeTag(tx, id);
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === "P2025") {
+        throw new ServerError("TAG_NOT_FOUND");
+      }
+    }
+
+    throw error;
+  }
 }
 
 export async function listTagsWithTotalPostCount() {
