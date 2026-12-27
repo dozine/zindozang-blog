@@ -9,21 +9,25 @@ import type {
 } from "@/types/api/post";
 
 export async function fetchPostBySlug(slug: string): Promise<PostDetailResponse> {
-  const response = await fetch(API_ENDPOINTS.posts.detail(slug), { cache: "no-store" });
+  const response = await fetch(API_ENDPOINTS.posts.detail(slug), {
+    method: "GET",
+    cache: "no-store",
+  });
 
   if (!response.ok) {
     const message = await readApiError(response, "게시글을 불러올 수 없습니다.");
     throw new Error(message);
   }
 
-  return parseApiResponse(response, postResponseSchema);
+  const data = await parseApiResponse(response, postResponseSchema);
+  return data;
 }
 
-export async function createPost(createBody: CreatePostRequest): Promise<CreatePostResponse> {
+export async function createPost(body: CreatePostRequest): Promise<CreatePostResponse> {
   const response = await fetch(API_ENDPOINTS.posts.list, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(createBody),
+    body: JSON.stringify(body),
   });
 
   if (!response.ok) {
@@ -31,14 +35,15 @@ export async function createPost(createBody: CreatePostRequest): Promise<CreateP
     throw new Error(message);
   }
 
-  return parseApiResponse(response, postResponseSchema);
+  const data = await parseApiResponse(response, postResponseSchema);
+  return data;
 }
 
-export async function updatePost(slug: string, updateBody: UpdatePostRequest): Promise<void> {
+export async function updatePost(slug: string, body: UpdatePostRequest): Promise<void> {
   const response = await fetch(API_ENDPOINTS.posts.detail(slug), {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(updateBody),
+    body: JSON.stringify(body),
   });
 
   if (!response.ok) {
@@ -54,7 +59,7 @@ export async function deletePost(slug: string): Promise<void> {
   });
 
   if (!response.ok) {
-    const message = await readApiError(response, "Failed to delete post");
+    const message = await readApiError(response, "게시글 삭제에 실패했습니다.");
     throw new Error(message);
   }
 }

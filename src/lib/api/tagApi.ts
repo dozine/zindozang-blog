@@ -14,14 +14,15 @@ type CreateTagResult = {
 };
 
 export async function fetchAvailableTags(): Promise<TagListResponse> {
-  const response = await fetch(API_ENDPOINTS.tags.list, { cache: "no-store" });
+  const response = await fetch(API_ENDPOINTS.tags.list, { method: "GET", cache: "no-store" });
 
   if (!response.ok) {
     const message = await readApiError(response, "태그를 불러올 수 없습니다.");
     throw new Error(message);
   }
 
-  return parseApiResponse(response, tagListResponseSchema);
+  const data = await parseApiResponse(response, tagListResponseSchema);
+  return data;
 }
 
 export async function createTag(name: string): Promise<CreateTagResult> {
@@ -34,15 +35,15 @@ export async function createTag(name: string): Promise<CreateTagResult> {
 
   // 중복 태그는 선택 화면에서 사용할 수 있도록 기존 태그를 반환한다.
   if (response.status === 409) {
-    const body: unknown = await response.json().catch(() => null);
+    const errorBody: unknown = await response.json().catch(() => null);
     const existing = tagResponseSchema.safeParse(
-      typeof body === "object" &&
-        body !== null &&
-        "data" in body &&
-        typeof body.data === "object" &&
-        body.data !== null &&
-        "existingTag" in body.data
-        ? body.data.existingTag
+      typeof errorBody === "object" &&
+        errorBody !== null &&
+        "data" in errorBody &&
+        typeof errorBody.data === "object" &&
+        errorBody.data !== null &&
+        "existingTag" in errorBody.data
+        ? errorBody.data.existingTag
         : undefined
     );
     if (existing.success) {
@@ -50,11 +51,11 @@ export async function createTag(name: string): Promise<CreateTagResult> {
     }
 
     const message =
-      typeof body === "object" &&
-      body !== null &&
-      "message" in body &&
-      typeof body.message === "string"
-        ? body.message
+      typeof errorBody === "object" &&
+      errorBody !== null &&
+      "message" in errorBody &&
+      typeof errorBody.message === "string"
+        ? errorBody.message
         : "태그 생성에 실패했습니다.";
     throw new Error(message);
   }
@@ -64,8 +65,8 @@ export async function createTag(name: string): Promise<CreateTagResult> {
     throw new Error(message);
   }
 
-  const tag = await parseApiResponse(response, tagResponseSchema);
-  return { status: "created", tag };
+  const data = await parseApiResponse(response, tagResponseSchema);
+  return { status: "created", tag: data };
 }
 
 export async function deleteTag(tagId: TagByIdRequest["id"]): Promise<void> {

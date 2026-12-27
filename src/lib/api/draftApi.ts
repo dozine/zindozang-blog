@@ -4,6 +4,8 @@ import {
   draftListResponseSchema,
   deleteDraftResponseSchema,
 } from "@/lib/zod/draft";
+import { postResponseSchema } from "@/lib/zod/post";
+import { parseApiResponse, readApiError } from "@/lib/zod/response";
 import type {
   DraftListResponse,
   DraftDetailResponse,
@@ -14,29 +16,32 @@ import type {
   DeleteDraftInput,
   DeleteDraftResponse,
 } from "@/types/api/draft";
-import { postResponseSchema } from "@/lib/zod/post";
-import { parseApiResponse, readApiError } from "@/lib/zod/response";
 
 export async function listDrafts(): Promise<DraftListResponse> {
-  const response = await fetch(API_ENDPOINTS.drafts.list, { cache: "no-store" });
+  const response = await fetch(API_ENDPOINTS.drafts.list, { method: "GET", cache: "no-store" });
 
   if (!response.ok) {
     const message = await readApiError(response, "초안 요청에 실패했습니다.");
     throw new Error(message);
   }
 
-  return parseApiResponse(response, draftListResponseSchema);
+  const data = await parseApiResponse(response, draftListResponseSchema);
+  return data;
 }
 
 export async function loadDraft(id: string): Promise<DraftDetailResponse> {
-  const response = await fetch(API_ENDPOINTS.drafts.detail(id), { cache: "no-store" });
+  const response = await fetch(API_ENDPOINTS.drafts.detail(id), {
+    method: "GET",
+    cache: "no-store",
+  });
 
   if (!response.ok) {
     const message = await readApiError(response, "초안 요청에 실패했습니다.");
     throw new Error(message);
   }
 
-  return parseApiResponse(response, draftResponseSchema);
+  const data = await parseApiResponse(response, draftResponseSchema);
+  return data;
 }
 
 export async function saveDraft(body: SaveDraftRequest): Promise<SaveDraftResponse> {
@@ -51,7 +56,8 @@ export async function saveDraft(body: SaveDraftRequest): Promise<SaveDraftRespon
     throw new Error(message);
   }
 
-  return parseApiResponse(response, draftResponseSchema);
+  const data = await parseApiResponse(response, draftResponseSchema);
+  return data;
 }
 
 export async function publishDraft(
@@ -69,14 +75,16 @@ export async function publishDraft(
     throw new Error(message);
   }
 
-  return parseApiResponse(response, postResponseSchema);
+  const data = await parseApiResponse(response, postResponseSchema);
+  return data;
 }
 
 export async function deleteDraft(draft: DeleteDraftInput): Promise<DeleteDraftResponse> {
+  const body: Pick<DeleteDraftInput, "updatedAt"> = { updatedAt: draft.updatedAt };
   const response = await fetch(API_ENDPOINTS.drafts.detail(draft.id), {
     method: "DELETE",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ updatedAt: draft.updatedAt }),
+    body: JSON.stringify(body),
   });
 
   if (!response.ok) {
@@ -84,5 +92,6 @@ export async function deleteDraft(draft: DeleteDraftInput): Promise<DeleteDraftR
     throw new Error(message);
   }
 
-  return parseApiResponse(response, deleteDraftResponseSchema);
+  const data = await parseApiResponse(response, deleteDraftResponseSchema);
+  return data;
 }

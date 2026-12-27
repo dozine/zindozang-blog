@@ -1,8 +1,5 @@
 import { API_ENDPOINTS } from "@/lib/api/endpoints";
-import {
-  categoryListResponseSchema,
-  createCategoryResponseSchema,
-} from "@/lib/zod/category";
+import { categoryListResponseSchema, createCategoryResponseSchema } from "@/lib/zod/category";
 import { parseApiResponse, readApiError } from "@/lib/zod/response";
 import type {
   CategoryListResponse,
@@ -12,14 +9,15 @@ import type {
 } from "@/types/api/category";
 
 export async function fetchCategories(): Promise<CategoryListResponse> {
-  const response = await fetch(API_ENDPOINTS.categories.list, { cache: "no-store" });
+  const response = await fetch(API_ENDPOINTS.categories.list, { method: "GET", cache: "no-store" });
 
   if (!response.ok) {
     const message = await readApiError(response, "카테고리를 불러올 수 없습니다.");
     throw new Error(message);
   }
 
-  return parseApiResponse(response, categoryListResponseSchema);
+  const data = await parseApiResponse(response, categoryListResponseSchema);
+  return data;
 }
 
 export async function addCategory(title: string): Promise<CategoryResponse> {

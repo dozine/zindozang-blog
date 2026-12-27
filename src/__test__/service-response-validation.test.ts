@@ -1,7 +1,7 @@
 import { fetchCategories, addCategory, deleteCategory } from "@/lib/api/categoryApi";
 import { fetchAvailableTags, createTag, deleteTag } from "@/lib/api/tagApi";
 import { createPost, fetchPostBySlug, updatePost, deletePost } from "@/lib/api/postApi";
-import { visitorApi } from "@/lib/api/visitorApi";
+import { trackVisitor, fetchVisitorStats } from "@/lib/api/visitorApi";
 
 const mockFetch = jest.fn();
 const originalFetch = global.fetch;
@@ -45,7 +45,6 @@ test("카테고리 생성은 전달받은 이름을 전송하고 응답 데이�
     "/api/categories",
     expect.objectContaining({ body: JSON.stringify({ title: "notes" }) })
   );
-
 });
 
 test("카테고리 요청의 HTTP 실패는 서버 메시지를 담은 예외로 전달한다", async () => {
@@ -86,7 +85,6 @@ test("태그 생성은 전달받은 이름을 전송하고 새 태그를 반환�
     "/api/tags",
     expect.objectContaining({ body: JSON.stringify({ name: "React" }) })
   );
-
 });
 
 test("유효한 기존 태그가 없는 중복 응답은 예외로 전달한다", async () => {
@@ -133,11 +131,11 @@ test("이미 완료된 게시글 수정은 응답 본문 없이도 성공으로 
 
 test("방문자 통계와 방문 기록의 응답을 각각 검증한다", async () => {
   mockFetch.mockResolvedValueOnce(jsonResponse({ todayVisitors: 1, totalVisitors: 2 }));
-  await expect(visitorApi.getStats()).resolves.toEqual({ todayVisitors: 1, totalVisitors: 2 });
+  await expect(fetchVisitorStats()).resolves.toEqual({ todayVisitors: 1, totalVisitors: 2 });
   mockFetch.mockResolvedValueOnce(
     jsonResponse({ todayVisitors: 1, totalVisitors: 2, counted: "true" })
   );
-  await expect(visitorApi.trackVisitor()).rejects.toThrow("서버 응답 형식이 올바르지 않습니다.");
+  await expect(trackVisitor()).rejects.toThrow("서버 응답 형식이 올바르지 않습니다.");
 });
 
 test("오류 응답 형식이 잘못되어도 요청별 기본 오류를 표시한다", async () => {
@@ -190,16 +188,16 @@ test.each([
   ["게시글 생성", () => createPost({ slug: "hello", title: "Hello", desc: "Body" })],
   ["게시글 수정", () => updatePost("hello", { title: "Hello", desc: "Body" })],
   ["게시글 삭제", () => deletePost("hello")],
-  ["방문 기록", () => visitorApi.trackVisitor()],
-  ["방문자 통계", () => visitorApi.getStats()],
+  ["방문 기록", () => trackVisitor()],
+  ["방문자 통계", () => fetchVisitorStats()],
 ])("%s의 HTTP 실패는 서버 메시지를 전달한다", async (_name, request) => {
   mockFetch.mockResolvedValueOnce(jsonResponse({ message: "요청 권한이 없습니다." }, 403));
   await expect(request()).rejects.toThrow("요청 권한이 없습니다.");
 });
 
 test.each([
-  [() => visitorApi.trackVisitor(), "방문 기록에 실패했습니다."],
-  [() => visitorApi.getStats(), "방문자 통계를 불러올 수 없습니다."],
+  [() => trackVisitor(), "방문 기록에 실패했습니다."],
+  [() => fetchVisitorStats(), "방문자 통계를 불러올 수 없습니다."],
 ])("방문자 API의 잘못된 오류 응답은 기본 메시지를 사용한다", async (request, message) => {
   mockFetch.mockResolvedValueOnce(jsonResponse({ message: 123 }, 500));
   await expect(request()).rejects.toThrow(message);
