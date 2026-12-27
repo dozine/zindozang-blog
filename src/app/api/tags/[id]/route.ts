@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 
 import { requireAdmin } from "@/server/auth";
 import { getAuthSession } from "@/server/auth/session";
 
 import { errorResponse } from "@/server/errors/errorResponse";
-import { serverErrorResponse } from "@/server/errors/serverErrorResponse";
+import { ServerError } from "@/server/errors/serverError";
 
 import { getTag, deleteTag } from "@/server/tags/tagService";
 
@@ -30,7 +31,12 @@ export async function GET(_request: NextRequest, { params }: TagRouteContext) {
     const data = toTagDetailResponse(tag);
     return NextResponse.json(data, { status: 200 });
   } catch (error) {
-    return serverErrorResponse(error, { context: "태그 조회 오류:" });
+    if (error instanceof ServerError) {
+      return errorResponse(error.code);
+    }
+
+    console.error("태그 조회 오류:", error);
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 }
 
@@ -49,9 +55,17 @@ export async function DELETE(_request: NextRequest, { params }: TagRouteContext)
 
     return new NextResponse(null, { status: 204 });
   } catch (error) {
-    return serverErrorResponse(error, {
-      context: "태그 삭제 오류:",
-      prismaErrors: { P2025: "TAG_NOT_FOUND" },
-    });
+    if (error instanceof ServerError) {
+      return errorResponse(error.code);
+    }
+
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === "P2025") {
+        return errorResponse("TAG_NOT_FOUND");
+      }
+    }
+
+    console.error("태그 삭제 오류:", error);
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 }

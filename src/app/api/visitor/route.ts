@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { errorResponse } from "@/server/errors/errorResponse";
-import { serverErrorResponse } from "@/server/errors/serverErrorResponse";
+import { ServerError } from "@/server/errors/serverError";
 
 import { getVisitorStats, trackVisitor } from "@/server/visitors/visitorService";
 
@@ -18,7 +18,12 @@ export async function GET() {
     const data: GetVisitorStatsResponse = stats;
     return NextResponse.json(data, { status: 200 });
   } catch (error) {
-    return serverErrorResponse(error, { context: "방문자 통계 조회 오류:" });
+    if (error instanceof ServerError) {
+      return errorResponse(error.code);
+    }
+
+    console.error("방문자 통계 조회 오류:", error);
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 }
 
@@ -63,6 +68,10 @@ export async function POST(request: NextRequest) {
 
     return response;
   } catch (error) {
-    return serverErrorResponse(error, { context: "방문 기록 오류:" });
+    if (error instanceof ServerError) {
+      return errorResponse(error.code);
+    }
+    console.error("방문 기록 오류:", error);
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 }

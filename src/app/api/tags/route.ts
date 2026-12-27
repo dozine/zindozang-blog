@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 
 import { requireAdmin } from "@/server/auth";
 import { getAuthSession } from "@/server/auth/session";
 
 import { errorResponse } from "@/server/errors/errorResponse";
-import { serverErrorResponse } from "@/server/errors/serverErrorResponse";
+import { ServerError } from "@/server/errors/serverError";
 
 import { listTags, createTag, DuplicateTagError } from "@/server/tags/tagService";
 
@@ -20,7 +21,12 @@ export async function GET(_request: NextRequest) {
     const data = tags.map(toTagWithPostCountResponse);
     return NextResponse.json(data, { status: 200 });
   } catch (error) {
-    return serverErrorResponse(error, { context: "태그 조회 오류:" });
+    if (error instanceof ServerError) {
+      return errorResponse(error.code);
+    }
+
+    console.error("태그 조회 오류:", error);
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 }
 
@@ -46,9 +52,17 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    return serverErrorResponse(error, {
-      context: "태그 생성 오류:",
-      prismaErrors: { P2002: "TAG_ALREADY_EXISTS" },
-    });
+    if (error instanceof ServerError) {
+      return errorResponse(error.code);
+    }
+
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === "P2002") {
+        return errorResponse("TAG_ALREADY_EXISTS");
+      }
+    }
+
+    console.error("태그 생성 오류:", error);
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 }

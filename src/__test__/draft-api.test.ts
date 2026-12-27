@@ -319,12 +319,12 @@ test("게시 요청에서 주소를 생략하면 초안에 보관한 주소를 �
 });
 
 test.each([
-  ["목록", () => list()],
-  ["저장", () => save(req({ content }))],
-  ["상세", () => load(req(), context)],
-  ["삭제", () => remove(req({ updatedAt: date.toISOString() }), context)],
-  ["게시", () => publish(req({}), context)],
-] as const)("초안 %s: 인증 조회 예외를 공통 오류로 응답한다", async (_name, handler) => {
+  ["목록", () => list(), "초안 목록 조회 오류:"],
+  ["저장", () => save(req({ content })), "초안 저장 오류:"],
+  ["상세", () => load(req(), context), "초안 조회 오류:"],
+  ["삭제", () => remove(req({ updatedAt: date.toISOString() }), context), "초안 삭제 오류:"],
+  ["게시", () => publish(req({}), context), "초안 발행 오류:"],
+] as const)("초안 %s: 인증 조회 예외를 공통 오류로 응답한다", async (_name, handler, context) => {
   const error = new Error("private auth failure");
   jest.mocked(getAuthSession).mockRejectedValueOnce(error);
   const log = jest.spyOn(console, "error").mockImplementation(() => {});
@@ -336,7 +336,7 @@ test.each([
       code: "INTERNAL_SERVER_ERROR",
       message: "요청을 처리하지 못했습니다. 잠시 후 다시 시도해주세요.",
     });
-    expect(log).toHaveBeenCalledWith("Draft error:", error);
+    expect(log).toHaveBeenCalledWith(context, error);
     expect(db.post.findMany).not.toHaveBeenCalled();
     expect(db.post.findFirst).not.toHaveBeenCalled();
     expect(db.$transaction).not.toHaveBeenCalled();

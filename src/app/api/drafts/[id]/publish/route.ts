@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 
 import { requireAdmin } from "@/server/auth";
 import { getAuthSession } from "@/server/auth/session";
 
-import { draftErrorResponse } from "@/server/errors/draftErrorResponse";
 import { errorResponse } from "@/server/errors/errorResponse";
+import { ServerError } from "@/server/errors/serverError";
 
 import { publishDraft } from "@/server/drafts/draftService";
 
@@ -40,6 +41,18 @@ export async function POST(request: NextRequest, { params }: DraftRouteContext) 
     const data = toPostResponse(post);
     return NextResponse.json(data, { status: 200 });
   } catch (error) {
-    return draftErrorResponse(error);
+    if (error instanceof ServerError) {
+      return errorResponse(error.code);
+    }
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === "P2002") {
+        return errorResponse("POST_ALREADY_EXISTS");
+      }
+      if (error.code === "P2034") {
+        return errorResponse("DRAFT_CONFLICT");
+      }
+    }
+    console.error("초안 발행 오류:", error);
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 }

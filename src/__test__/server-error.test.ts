@@ -1,8 +1,43 @@
 /** @jest-environment node */
 import { Prisma } from "@prisma/client";
+import { API_ERRORS } from "@/lib/errors/definitions";
+import type { ApiErrorCode } from "@/lib/errors/definitions";
+import { errorResponse } from "@/server/errors/errorResponse";
 import { ServerError } from "@/server/errors/serverError";
-import { serverErrorResponse } from "@/server/errors/serverErrorResponse";
-import { draftErrorResponse } from "@/server/errors/draftErrorResponse";
+import { NextRequest } from "next/server";
+import { POST as createCategory } from "@/app/api/categories/route";
+import { GET as readDrafts } from "@/app/api/drafts/route";
+import { createCategory as createCategoryService } from "@/server/categories/categoryService";
+import { listDrafts } from "@/server/drafts/draftService";
+import { getAuthSession } from "@/server/auth/session";
+
+jest.mock("@/server/auth/session", () => ({ getAuthSession: jest.fn() }));
+jest.mock("@/server/categories/categoryService", () => ({ createCategory: jest.fn() }));
+jest.mock("@/server/drafts/draftService", () => ({ listDrafts: jest.fn() }));
+
+const originalAdminEmail = process.env.MYEMAIL;
+beforeEach(() => {
+  jest.resetAllMocks();
+  process.env.MYEMAIL = "admin@example.test";
+  jest.mocked(getAuthSession).mockResolvedValue({
+    user: { email: "admin@example.test" },
+    expires: "2099-01-01",
+  });
+});
+afterEach(() => {
+  if (originalAdminEmail === undefined) delete process.env.MYEMAIL;
+  else process.env.MYEMAIL = originalAdminEmail;
+});
+
+async function categoryFailure(error: unknown) {
+  jest.mocked(createCategoryService).mockRejectedValueOnce(error);
+  return createCategory(
+    new NextRequest("http://localhost/api/categories", {
+      method: "POST",
+      body: JSON.stringify({ title: "Notes" }),
+    })
+  );
+}
 
 function prismaError(code: string) {
   return new Prisma.PrismaClientKnownRequestError("private database detail", {
@@ -19,7 +54,7 @@ test.each([
   async (code, status, message) => {
     const error = new ServerError(code);
     expect(error).toBeInstanceOf(Error);
-    const response = serverErrorResponse(error, { context: "test" });
+    const response = await categoryFailure(error);
     expect(response.status).toBe(status);
     expect(await response.json()).toEqual({ code, message });
   }
@@ -29,16 +64,14 @@ test.each([
   ["P2002", "POST_ALREADY_EXISTS"],
   ["P2034", "DRAFT_CONFLICT"],
 ])("초안의 DB 오류 매핑을 유지한다: %s", async (dbCode, code) => {
-  const response = draftErrorResponse(prismaError(dbCode));
+  jest.mocked(listDrafts).mockRejectedValueOnce(prismaError(dbCode));
+  const response = await readDrafts();
   expect(response.status).toBe(409);
   expect(await response.json()).toMatchObject({ code });
 });
 
 test("동일한 DB 오류도 호출 도메인의 매핑을 사용한다", async () => {
-  const response = serverErrorResponse(prismaError("P2002"), {
-    context: "category",
-    prismaErrors: { P2002: "CATEGORY_ALREADY_EXISTS" },
-  });
+  const response = await categoryFailure(prismaError("P2002"));
   expect(response.status).toBe(409);
   expect(await response.json()).toMatchObject({ code: "CATEGORY_ALREADY_EXISTS" });
 });
@@ -48,15 +81,43 @@ test.each([new Error("private detail"), prismaError("P2025"), { code: "DRAFT_CON
   async (error) => {
     const log = jest.spyOn(console, "error").mockImplementation(() => {});
     try {
-      const response = serverErrorResponse(error, { context: "test" });
+      const response = await categoryFailure(error);
       expect(response.status).toBe(500);
       expect(await response.json()).toEqual({
         code: "INTERNAL_SERVER_ERROR",
         message: "요청을 처리하지 못했습니다. 잠시 후 다시 시도해주세요.",
       });
-      expect(log).toHaveBeenCalledWith("test", error);
+      expect(log).toHaveBeenCalledWith("카테고리 생성 오류:", error);
     } finally {
       log.mockRestore();
     }
   }
 );
+
+test.each(Object.keys(API_ERRORS) as ApiErrorCode[])(
+  "정의된 서버 오류는 HTTP 상태와 code·message를 유지한다: %s",
+  async (code) => {
+    const response = await categoryFailure(new ServerError(code));
+    expect(response.status).toBe(API_ERRORS[code].status);
+    expect(response.headers.get("Content-Type")).toContain("application/json");
+    expect(await response.json()).toEqual({ code, message: API_ERRORS[code].message });
+  }
+);
+
+test("입력 검증 오류는 상세 안내를 사용하고 중복 오류는 추가 데이터를 유지한다", async () => {
+  const invalid = errorResponse("INVALID_REQUEST", { message: "태그 이름을 입력해주세요." });
+  expect(invalid.status).toBe(400);
+  expect(await invalid.json()).toEqual({
+    code: "INVALID_REQUEST",
+    message: "태그 이름을 입력해주세요.",
+  });
+
+  const data = { existingTag: { id: "tag-1", name: "React" } };
+  const duplicate = errorResponse("TAG_ALREADY_EXISTS", { data });
+  expect(duplicate.status).toBe(409);
+  expect(await duplicate.json()).toEqual({
+    code: "TAG_ALREADY_EXISTS",
+    message: API_ERRORS.TAG_ALREADY_EXISTS.message,
+    data,
+  });
+});

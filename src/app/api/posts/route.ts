@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 
 import { requireAdmin } from "@/server/auth";
 import { getAuthSession } from "@/server/auth/session";
 
 import { errorResponse } from "@/server/errors/errorResponse";
-import { serverErrorResponse } from "@/server/errors/serverErrorResponse";
+import { ServerError } from "@/server/errors/serverError";
 
 import { createPost, listPosts } from "@/server/posts/postService";
 
@@ -38,7 +39,12 @@ export async function GET(request: NextRequest) {
     const data = { posts: posts.map(toPostResponse), count };
     return NextResponse.json(data, { status: 200 });
   } catch (error) {
-    return serverErrorResponse(error, { context: "게시글 목록 조회 오류:" });
+    if (error instanceof ServerError) {
+      return errorResponse(error.code);
+    }
+
+    console.error("게시글 목록 조회 오류:", error);
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 }
 
@@ -58,9 +64,17 @@ export async function POST(request: NextRequest) {
     const data = toPostResponse(post);
     return NextResponse.json(data, { status: 201 });
   } catch (error) {
-    return serverErrorResponse(error, {
-      context: "게시글 생성 오류:",
-      prismaErrors: { P2002: "POST_ALREADY_EXISTS" },
-    });
+    if (error instanceof ServerError) {
+      return errorResponse(error.code);
+    }
+
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === "P2002") {
+        return errorResponse("POST_ALREADY_EXISTS");
+      }
+    }
+
+    console.error("게시글 생성 오류:", error);
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 }

@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 
 import { requireAdmin } from "@/server/auth";
 import { getAuthSession } from "@/server/auth/session";
 
 import { errorResponse } from "@/server/errors/errorResponse";
-import { serverErrorResponse } from "@/server/errors/serverErrorResponse";
+import { ServerError } from "@/server/errors/serverError";
 
 import {
   listCategories,
@@ -24,7 +25,12 @@ export async function GET() {
     const data = categories.map(toCategoryResponse);
     return NextResponse.json(data, { status: 200 });
   } catch (error) {
-    return serverErrorResponse(error, { context: "카테고리 조회 오류:" });
+    if (error instanceof ServerError) {
+      return errorResponse(error.code);
+    }
+
+    console.error("카테고리 조회 오류:", error);
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 }
 
@@ -44,10 +50,18 @@ export async function POST(request: NextRequest) {
     const data = toCategoryResponse(category);
     return NextResponse.json(data, { status: 201 });
   } catch (error) {
-    return serverErrorResponse(error, {
-      context: "카테고리 생성 오류:",
-      prismaErrors: { P2002: "CATEGORY_ALREADY_EXISTS" },
-    });
+    if (error instanceof ServerError) {
+      return errorResponse(error.code);
+    }
+
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === "P2002") {
+        return errorResponse("CATEGORY_ALREADY_EXISTS");
+      }
+    }
+
+    console.error("카테고리 생성 오류:", error);
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 }
 
@@ -67,9 +81,17 @@ export async function DELETE(request: NextRequest) {
 
     return new NextResponse(null, { status: 204 });
   } catch (error) {
-    return serverErrorResponse(error, {
-      context: "카테고리 삭제 오류:",
-      prismaErrors: { P2025: "CATEGORY_NOT_FOUND" },
-    });
+    if (error instanceof ServerError) {
+      return errorResponse(error.code);
+    }
+
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === "P2025") {
+        return errorResponse("CATEGORY_NOT_FOUND");
+      }
+    }
+
+    console.error("카테고리 삭제 오류:", error);
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 }
