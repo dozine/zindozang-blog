@@ -12,7 +12,10 @@ import type {
 /** POST /api/posts 요청 본문. 태그는 ID 배열이다. */
 export type CreatePostRequest = z.infer<typeof createPostSchema>;
 
-/** PUT /api/posts/[slug] 요청 본문. */
+/**
+ * PUT /api/posts/[slug] 요청 본문.
+ * tags·img 생략 시 기존 값 유지, 빈 배열은 전체 제거. img는 null도 제거로 처리한다.
+ */
 export type UpdatePostRequest = z.infer<typeof updatePostSchema>;
 
 /** 게시글 필드의 HTTP 응답 계약. 날짜는 ISO 문자열이다. */

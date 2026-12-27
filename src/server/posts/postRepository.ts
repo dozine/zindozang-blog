@@ -82,8 +82,8 @@ export function insertPost(tx: Prisma.TransactionClient, input: InsertPostData) 
   });
 }
 
-export type UpdatePostData = Pick<Post, "title" | "desc" | "img" | "isPublished"> &
-  Partial<Pick<Post, "fontFamily" | "catSlug">>;
+export type UpdatePostData = Pick<Post, "title" | "desc" | "isPublished"> &
+  Partial<Pick<Post, "fontFamily" | "catSlug" | "img">>;
 
 export function updatePostById(tx: Prisma.TransactionClient, id: string, data: UpdatePostData) {
   return tx.post.update({ where: { id }, data });

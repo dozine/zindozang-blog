@@ -150,3 +150,60 @@ describe.each(operations)("%s 관계 검증", (name, run) => {
     expect(db.postTag.create).not.toHaveBeenCalled();
   });
 });
+
+const updateContext = { params: Promise.resolve({ slug: "hello" }) };
+
+test("게시글 수정에서 태그와 이미지를 생략하면 기존 데이터를 보존한다", async () => {
+  const existing = {
+    ...post,
+    img: ["old.png"],
+    tags: [{ tag: { id: "tag-1", name: "React" } }],
+  };
+  db.post.findUnique.mockResolvedValue(existing);
+  const response = await update(request({ title: "Updated", desc: "Updated body" }), updateContext);
+  expect(response.status).toBe(200);
+  expect(db.postTag.deleteMany).not.toHaveBeenCalled();
+  expect(db.postTag.create).not.toHaveBeenCalled();
+  expect(db.tag.findMany).not.toHaveBeenCalled();
+  const data = db.post.update.mock.calls[0][0].data;
+  expect(data).not.toHaveProperty("img");
+  expect(data.title).toBe("Updated");
+  expect(db.category.findUnique).toHaveBeenCalledWith({ where: { slug: "notes" } });
+  expect(await response.json()).toMatchObject({
+    img: ["old.png"],
+    tags: [{ id: "tag-1", name: "React" }],
+  });
+});
+
+test("게시글 수정에서 빈 태그 배열은 기존 연결을 전부 삭제한다", async () => {
+  const response = await update(request({ title: "Title", desc: "Body", tags: [] }), updateContext);
+  expect(response.status).toBe(200);
+  expect(db.postTag.deleteMany).toHaveBeenCalledWith({ where: { postId: post.id } });
+  expect(db.postTag.create).not.toHaveBeenCalled();
+  expect(db.post.update.mock.calls[0][0].data).not.toHaveProperty("img");
+});
+
+test.each([
+  [[], []],
+  [null, []],
+  ["", []],
+  [["new.png"], ["new.png"]],
+  ["new.png", ["new.png"]],
+])("게시글 수정에서 명시한 이미지만 교체한다: %p", async (img, expected) => {
+  const response = await update(request({ title: "Title", desc: "Body", img }), updateContext);
+  expect(response.status).toBe(200);
+  expect(db.post.update.mock.calls[0][0].data.img).toEqual(expected);
+  expect(db.postTag.deleteMany).not.toHaveBeenCalled();
+  expect(db.postTag.create).not.toHaveBeenCalled();
+});
+
+test("태그를 생략해도 변경한 카테고리의 존재 여부는 검증한다", async () => {
+  db.category.findUnique.mockResolvedValue(null);
+  const response = await update(
+    request({ title: "Title", desc: "Body", catSlug: "missing" }),
+    updateContext
+  );
+  expect(response.status).toBe(404);
+  expect((await response.json()).code).toBe("CATEGORY_NOT_FOUND");
+  expectNoWrites();
+});

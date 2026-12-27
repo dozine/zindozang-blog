@@ -208,14 +208,16 @@ export async function updatePost(
         tags
       );
 
-      await deletePostTags(tx, post.id);
+      if (tags !== undefined) {
+        await deletePostTags(tx, post.id);
+      }
 
       // 카테고리는 위에서 확인했으므로 관계 connect 없이 외래 키를 갱신한다.
       const updateData: UpdatePostData = {
         title: title.trim(),
         desc: desc.trim(),
         ...(body.fontFamily !== undefined ? { fontFamily: body.fontFamily } : {}),
-        img: formattedImg,
+        ...(img !== undefined ? { img: formattedImg } : {}),
         isPublished: isPublished ?? post.isPublished,
       };
 
@@ -225,7 +227,9 @@ export async function updatePost(
 
       await updatePostById(tx, post.id, updateData);
 
-      await Promise.all(tagIds.map((tagId) => insertPostTag(tx, post.id, tagId)));
+      if (tags !== undefined) {
+        await Promise.all(tagIds.map((tagId) => insertPostTag(tx, post.id, tagId)));
+      }
 
       // 업데이트된 게시글과 관련 데이터 조회
       const postWithTags = await findUpdatedPostById(tx, post.id);
