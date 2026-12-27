@@ -5,7 +5,6 @@ import type {
   categoryResponseSchema,
   categoryListResponseSchema,
   createCategoryResponseSchema,
-  deleteCategoryResponseSchema,
 } from "@/lib/zod/category";
 
 /** POST /api/categories 요청 본문. */
@@ -19,5 +18,5 @@ export type CategoryResponse = z.infer<typeof categoryResponseSchema>;
 export type CategoryListResponse = z.infer<typeof categoryListResponseSchema>;
 export type CreateCategoryResponse = z.infer<typeof createCategoryResponseSchema>;
 
-/** DELETE /api/categories?id=... 성공 응답. */
-export type DeleteCategoryResponse = z.infer<typeof deleteCategoryResponseSchema>;
+/** DELETE /api/categories?id=...: 204 No Content, 응답 본문 없음. */
+export type DeleteCategoryResponse = void;

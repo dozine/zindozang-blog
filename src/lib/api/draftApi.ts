@@ -1,9 +1,7 @@
 import { API_ENDPOINTS } from "@/lib/api/endpoints";
-import {
-  draftResponseSchema,
-  draftListResponseSchema,
-  deleteDraftResponseSchema,
-} from "@/lib/zod/draft";
+import { draftResponseSchema, draftListResponseSchema } from "@/lib/zod/draft";
+import { postResponseSchema } from "@/lib/zod/post";
+import { parseApiResponse, readApiError } from "@/lib/zod/response";
 import type {
   DraftListResponse,
   DraftDetailResponse,
@@ -14,62 +12,81 @@ import type {
   DeleteDraftInput,
   DeleteDraftResponse,
 } from "@/types/api/draft";
-import { postResponseSchema } from "@/lib/zod/post";
-import { parseApiResponse, readApiError } from "@/lib/zod/response";
 
-async function checked(response: Response) {
-  if (!response.ok) throw new Error(await readApiError(response, "초안 요청에 실패했습니다."));
-  return response;
-}
 export async function listDrafts(): Promise<DraftListResponse> {
-  return parseApiResponse(
-    await checked(await fetch(API_ENDPOINTS.drafts.list, { cache: "no-store" })),
-    draftListResponseSchema
-  );
+  const response = await fetch(API_ENDPOINTS.drafts.list, { method: "GET", cache: "no-store" });
+
+  if (!response.ok) {
+    const message = await readApiError(response, "초안 요청에 실패했습니다.");
+    throw new Error(message);
+  }
+
+  const data = await parseApiResponse(response, draftListResponseSchema);
+  return data;
 }
+
 export async function loadDraft(id: string): Promise<DraftDetailResponse> {
-  return parseApiResponse(
-    await checked(await fetch(API_ENDPOINTS.drafts.detail(id), { cache: "no-store" })),
-    draftResponseSchema
-  );
+  const response = await fetch(API_ENDPOINTS.drafts.detail(id), {
+    method: "GET",
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    const message = await readApiError(response, "초안 요청에 실패했습니다.");
+    throw new Error(message);
+  }
+
+  const data = await parseApiResponse(response, draftResponseSchema);
+  return data;
 }
+
 export async function saveDraft(body: SaveDraftRequest): Promise<SaveDraftResponse> {
-  return parseApiResponse(
-    await checked(
-      await fetch(API_ENDPOINTS.drafts.list, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      })
-    ),
-    draftResponseSchema
-  );
+  const response = await fetch(API_ENDPOINTS.drafts.list, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    const message = await readApiError(response, "초안 요청에 실패했습니다.");
+    throw new Error(message);
+  }
+
+  const data = await parseApiResponse(response, draftResponseSchema);
+  return data;
 }
+
 export async function publishDraft(
   id: string,
   body: PublishDraftRequest
 ): Promise<PublishDraftResponse> {
-  return parseApiResponse(
-    await checked(
-      await fetch(API_ENDPOINTS.drafts.publish(id), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      })
-    ),
-    postResponseSchema
-  );
+  const response = await fetch(API_ENDPOINTS.drafts.publish(id), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    const message = await readApiError(response, "초안 요청에 실패했습니다.");
+    throw new Error(message);
+  }
+
+  const data = await parseApiResponse(response, postResponseSchema);
+  return data;
 }
 
 export async function deleteDraft(draft: DeleteDraftInput): Promise<DeleteDraftResponse> {
-  return parseApiResponse(
-    await checked(
-      await fetch(API_ENDPOINTS.drafts.detail(draft.id), {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ updatedAt: draft.updatedAt }),
-      })
-    ),
-    deleteDraftResponseSchema
-  );
+  const body: Pick<DeleteDraftInput, "updatedAt"> = { updatedAt: draft.updatedAt };
+  const response = await fetch(API_ENDPOINTS.drafts.detail(draft.id), {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    const message = await readApiError(response, "초안 요청에 실패했습니다.");
+    throw new Error(message);
+  }
+
+  // 204 응답은 본문이 없으므로 JSON 파싱 생략
 }

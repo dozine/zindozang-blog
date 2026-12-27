@@ -115,7 +115,7 @@ test("초안 목록은 작성자의 DRAFT 글만 가져온다", async () => {
 });
 test("제목이 비어도 Post에 DRAFT로 저장하며 썸네일과 사진 목록을 보존한다", async () => {
   const response = await save(req({ content }));
-  expect(response.status).toBe(200);
+  expect(response.status).toBe(201);
   expect(db.post.create).toHaveBeenCalledWith({
     data: expect.objectContaining({
       title: "",
@@ -237,7 +237,9 @@ test("초안과 태그 관계를 같은 트랜잭션에서 삭제한다", async 
   db.post.findFirst.mockResolvedValue(post);
   db.post.deleteMany.mockResolvedValue({ count: 1 });
   const response = await remove(req({ updatedAt: date.toISOString() }), context);
-  expect(response.status).toBe(200);
+  expect(response.status).toBe(204);
+  expect(await response.text()).toBe("");
+  expect(response.headers.get("Cache-Control")).toBe("no-store");
   expect(db.postTag.deleteMany).toHaveBeenCalledWith({ where: { postId: post.id } });
   expect(db.post.deleteMany).toHaveBeenCalledWith({
     where: { id: post.id, userEmail: email, status: "DRAFT", updatedAt: date },
@@ -259,7 +261,7 @@ test("삭제 요청에 저장 시각이 빠지면 거절한다", async () => {
 test("초안 저장과 게시 전환에 선택한 본문 글꼴을 유지한다", async () => {
   db.post.findUniqueOrThrow.mockResolvedValue({ ...post, fontFamily: "nanum" });
   const saved = await save(req({ content: { ...content, fontFamily: "nanum" } }));
-  expect(saved.status).toBe(200);
+  expect(saved.status).toBe(201);
   expect((await saved.json()).content.fontFamily).toBe("nanum");
   expect(db.post.create).toHaveBeenCalledWith({
     data: expect.objectContaining({ fontFamily: "nanum" }),
@@ -278,7 +280,7 @@ test("초안 저장과 게시 전환에 선택한 본문 글꼴을 유지한다"
 test("직접 입력한 주소를 초안에 보관하고 불러온다", async () => {
   db.post.findUniqueOrThrow.mockResolvedValue({ ...post, draftSlug: "custom-address" });
   const response = await save(req({ content: { ...content, slugInput: "custom-address" } }));
-  expect(response.status).toBe(200);
+  expect(response.status).toBe(201);
   expect(db.post.create).toHaveBeenCalledWith({
     data: expect.objectContaining({
       draftSlug: "custom-address",
@@ -317,12 +319,12 @@ test("게시 요청에서 주소를 생략하면 초안에 보관한 주소를 �
 });
 
 test.each([
-  ["목록", () => list()],
-  ["저장", () => save(req({ content }))],
-  ["상세", () => load(req(), context)],
-  ["삭제", () => remove(req({ updatedAt: date.toISOString() }), context)],
-  ["게시", () => publish(req({}), context)],
-] as const)("초안 %s: 인증 조회 예외를 공통 오류로 응답한다", async (_name, handler) => {
+  ["목록", () => list(), "초안 목록 조회 오류:"],
+  ["저장", () => save(req({ content })), "초안 저장 오류:"],
+  ["상세", () => load(req(), context), "초안 조회 오류:"],
+  ["삭제", () => remove(req({ updatedAt: date.toISOString() }), context), "초안 삭제 오류:"],
+  ["게시", () => publish(req({}), context), "초안 발행 오류:"],
+] as const)("초안 %s: 인증 조회 예외를 공통 오류로 응답한다", async (_name, handler, context) => {
   const error = new Error("private auth failure");
   jest.mocked(getAuthSession).mockRejectedValueOnce(error);
   const log = jest.spyOn(console, "error").mockImplementation(() => {});
@@ -334,7 +336,7 @@ test.each([
       code: "INTERNAL_SERVER_ERROR",
       message: "요청을 처리하지 못했습니다. 잠시 후 다시 시도해주세요.",
     });
-    expect(log).toHaveBeenCalledWith("Draft error:", error);
+    expect(log).toHaveBeenCalledWith(context, error);
     expect(db.post.findMany).not.toHaveBeenCalled();
     expect(db.post.findFirst).not.toHaveBeenCalled();
     expect(db.$transaction).not.toHaveBeenCalled();
@@ -429,4 +431,47 @@ test("관리자가 아닌 세션은 잘못된 입력 검증보다 먼저 모든 
   expect(db.$transaction).not.toHaveBeenCalled();
   expect(db.post.findMany).not.toHaveBeenCalled();
   expect(db.post.findFirst).not.toHaveBeenCalled();
+});
+
+describe.each([
+  ["초안 삭제", remove],
+  ["초안 발행", publish],
+])("%s의 검증 순서", (_name, handler) => {
+  function malformedRequest() {
+    return new NextRequest("http://localhost/api/drafts/undefined", {
+      method: "POST",
+      body: "{",
+    });
+  }
+
+  test("경로와 JSON이 모두 잘못되면 경로 오류를 먼저 반환한다", async () => {
+    const request = malformedRequest();
+    const response = await handler(request, { params: Promise.resolve({ id: "undefined" }) });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      code: "INVALID_REQUEST",
+      message: "유효하지 않은 초안 ID입니다.",
+    });
+    expect(request.bodyUsed).toBe(false);
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
+  test("인증되지 않은 요청은 경로와 JSON 검증 전에 거절한다", async () => {
+    jest.mocked(getAuthSession).mockResolvedValue(null);
+    const request = malformedRequest();
+    const response = await handler(request, { params: Promise.resolve({ id: "undefined" }) });
+    expect(response.status).toBe(401);
+    expect(request.bodyUsed).toBe(false);
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
+  test("경로가 유효하면 잘못된 JSON 오류를 반환한다", async () => {
+    const response = await handler(malformedRequest(), context);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      code: "INVALID_REQUEST",
+      message: "유효한 JSON을 입력해주세요.",
+    });
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
 });

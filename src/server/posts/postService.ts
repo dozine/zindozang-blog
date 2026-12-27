@@ -1,3 +1,4 @@
+import { createPostSchema, updatePostSchema, postSlugSchema } from "@/lib/zod/post";
 import { isValidPagination } from "@/lib/zod/pagination";
 import {
   findPosts,
@@ -21,7 +22,7 @@ import {
   type PostListFilter,
   type UpdatePostData,
 } from "./postRepository";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { findCategoryBySlug } from "@/server/categories/categoryRepository";
 import { findTagsByIds } from "@/server/tags/tagRepository";
 import { requireAdmin, isAdminEmail } from "@/server/auth";
@@ -98,129 +99,191 @@ export async function listPosts(
 
 /** 초안을 제외하고 열람 권한을 확인한 뒤 조회수를 증가시킨다. */
 export async function getPost(slug: string, userEmail?: string | null): Promise<PostData> {
-  const post = await findPostBySlug(slug);
-  if (!post || post.status === "DRAFT") throw new ServerError("POST_NOT_FOUND");
-  if (!post.isPublished && post.userEmail !== userEmail) throw new ServerError("FORBIDDEN");
-  return formatPost(await incrementPostViews(slug));
+  const parsed = postSlugSchema.safeParse({ slug });
+  if (!parsed.success) throw new ServerError("INVALID_REQUEST");
+
+  try {
+    const post = await findPostBySlug(slug);
+    if (!post || post.status === "DRAFT") throw new ServerError("POST_NOT_FOUND");
+    if (!post.isPublished && post.userEmail !== userEmail) throw new ServerError("FORBIDDEN");
+    return formatPost(await incrementPostViews(slug));
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === "P2025") {
+        throw new ServerError("POST_NOT_FOUND");
+      }
+    }
+
+    throw error;
+  }
 }
 
 export async function createPost(
-  body: CreatePostRequest,
+  input: CreatePostRequest,
   userEmail?: string | null
 ): Promise<PostData> {
   requireAdmin(userEmail);
-  const safeImg: string[] = Array.isArray(body.img) ? body.img : body.img ? [body.img] : [];
+  const parsed = createPostSchema.safeParse(input);
+  if (!parsed.success) throw new ServerError("INVALID_REQUEST");
+  const body = parsed.data;
 
-  const result = await prisma.$transaction(async (tx) => {
-    const tagIds = await validatePostRelations(tx, body.catSlug, body.tags);
-    const post = await insertPost(tx, {
-      title: body.title,
-      slug: resolvePostSlug(body.title, body.slug) || `post-${randomUUID()}`,
-      desc: body.desc,
-      fontFamily: body.fontFamily ?? DEFAULT_POST_FONT,
-      img: safeImg,
-      userEmail,
-      isPublished: body.isPublished ?? false,
-      catSlug: body.catSlug || null,
+  try {
+    const safeImg: string[] = Array.isArray(body.img) ? body.img : body.img ? [body.img] : [];
+
+    const result = await prisma.$transaction(async (tx) => {
+      const tagIds = await validatePostRelations(tx, body.catSlug, body.tags);
+      const post = await insertPost(tx, {
+        title: body.title,
+        slug: resolvePostSlug(body.title, body.slug) || `post-${randomUUID()}`,
+        desc: body.desc,
+        fontFamily: body.fontFamily ?? DEFAULT_POST_FONT,
+        img: safeImg,
+        userEmail,
+        isPublished: body.isPublished ?? false,
+        catSlug: body.catSlug || null,
+      });
+
+      // 태그가 있으면 PostTag 관계 생성
+      if (tagIds && Array.isArray(tagIds) && tagIds.length > 0) {
+        await Promise.all(tagIds.map((tagId) => insertPostTag(tx, post.id, tagId)));
+      }
+
+      const createdPostWithRelations = await findPostWithRelationsById(tx, post.id);
+      if (!createdPostWithRelations) {
+        throw new Error("Created post not found after transaction");
+      }
+      return createdPostWithRelations;
     });
 
-    // 태그가 있으면 PostTag 관계 생성
-    if (tagIds && Array.isArray(tagIds) && tagIds.length > 0) {
-      await Promise.all(tagIds.map((tagId) => insertPostTag(tx, post.id, tagId)));
+    const formattedResult = {
+      ...result,
+      tags: result.tags.map((pt) => pt.tag),
+    };
+
+    return formattedResult;
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === "P2002") {
+        throw new ServerError("POST_ALREADY_EXISTS");
+      }
     }
-
-    const createdPostWithRelations = await findPostWithRelationsById(tx, post.id);
-    if (!createdPostWithRelations) {
-      throw new Error("Created post not found after transaction");
-    }
-    return createdPostWithRelations;
-  });
-
-  const formattedResult = {
-    ...result,
-    tags: result.tags.map((pt) => pt.tag),
-  };
-
-  return formattedResult;
+    throw error;
+  }
 }
 
 export async function updatePost(
   slug: string,
-  body: UpdatePostRequest,
+  input: UpdatePostRequest,
   userEmail?: string | null
 ): Promise<PostData> {
   requireAdmin(userEmail);
-  const { title, desc, img, tags, isPublished, catSlug } = body;
-  const formattedImg: string[] = Array.isArray(img)
-    ? img
-    : typeof img === "string" && img.trim() !== ""
-      ? [img]
-      : [];
+  const parsedParams = postSlugSchema.safeParse({ slug });
+  if (!parsedParams.success) throw new ServerError("INVALID_REQUEST");
+  const parsed = updatePostSchema.safeParse(input);
+  if (!parsed.success) throw new ServerError("INVALID_REQUEST");
+  const body = parsed.data;
 
-  const post = await findPostForUpdate(slug);
+  try {
+    const { title, desc, img, tags, isPublished, catSlug } = body;
+    const formattedImg: string[] = Array.isArray(img)
+      ? img
+      : typeof img === "string" && img.trim() !== ""
+        ? [img]
+        : [];
 
-  if (!post || post.status === "DRAFT") {
-    throw new ServerError("POST_NOT_FOUND");
-  }
+    const post = await findPostForUpdate(slug);
 
-  if (post.userEmail !== userEmail) {
-    throw new ServerError("FORBIDDEN");
-  }
-
-  const result = await prisma.$transaction(async (tx) => {
-    const tagIds = await validatePostRelations(
-      tx,
-      catSlug === undefined ? post.catSlug : catSlug,
-      tags
-    );
-
-    await deletePostTags(tx, post.id);
-
-    // 카테고리는 위에서 확인했으므로 관계 connect 없이 외래 키를 갱신한다.
-    const updateData: UpdatePostData = {
-      title: title.trim(),
-      desc: desc.trim(),
-      ...(body.fontFamily !== undefined ? { fontFamily: body.fontFamily } : {}),
-      img: formattedImg,
-      isPublished: isPublished ?? post.isPublished,
-    };
-
-    if (catSlug !== undefined && catSlug !== post.catSlug) {
-      updateData.catSlug = catSlug;
-    }
-
-    await updatePostById(tx, post.id, updateData);
-
-    await Promise.all(tagIds.map((tagId) => insertPostTag(tx, post.id, tagId)));
-
-    // 업데이트된 게시글과 관련 데이터 조회
-    const postWithTags = await findUpdatedPostById(tx, post.id);
-
-    if (!postWithTags) {
+    if (!post || post.status === "DRAFT") {
       throw new ServerError("POST_NOT_FOUND");
     }
 
-    // 응답 형식 변환
-    const formattedResponse: PostData = {
-      ...postWithTags,
-      tags: postWithTags.tags.map((pt) => pt.tag),
-    };
+    if (post.userEmail !== userEmail) {
+      throw new ServerError("FORBIDDEN");
+    }
 
-    return formattedResponse;
-  });
+    const result = await prisma.$transaction(async (tx) => {
+      const tagIds = await validatePostRelations(
+        tx,
+        catSlug === undefined ? post.catSlug : catSlug,
+        tags
+      );
 
-  return result;
+      if (tags !== undefined) {
+        await deletePostTags(tx, post.id);
+      }
+
+      // 카테고리는 위에서 확인했으므로 관계 connect 없이 외래 키를 갱신한다.
+      const updateData: UpdatePostData = {
+        title: title.trim(),
+        desc: desc.trim(),
+        ...(body.fontFamily !== undefined ? { fontFamily: body.fontFamily } : {}),
+        ...(img !== undefined ? { img: formattedImg } : {}),
+        isPublished: isPublished ?? post.isPublished,
+      };
+
+      if (catSlug !== undefined && catSlug !== post.catSlug) {
+        updateData.catSlug = catSlug;
+      }
+
+      await updatePostById(tx, post.id, updateData);
+
+      if (tags !== undefined) {
+        await Promise.all(tagIds.map((tagId) => insertPostTag(tx, post.id, tagId)));
+      }
+
+      // 업데이트된 게시글과 관련 데이터 조회
+      const postWithTags = await findUpdatedPostById(tx, post.id);
+
+      if (!postWithTags) {
+        throw new ServerError("POST_NOT_FOUND");
+      }
+
+      // 응답 형식 변환
+      const formattedResponse: PostData = {
+        ...postWithTags,
+        tags: postWithTags.tags.map((pt) => pt.tag),
+      };
+
+      return formattedResponse;
+    });
+
+    return result;
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === "P2002") {
+        throw new ServerError("POST_ALREADY_EXISTS");
+      }
+      if (error.code === "P2025") {
+        throw new ServerError("POST_NOT_FOUND");
+      }
+    }
+
+    throw error;
+  }
 }
 
 export async function deletePost(slug: string, userEmail?: string | null): Promise<void> {
   requireAdmin(userEmail);
-  const post = await findPostBySlug(slug);
-  if (!post || post.status === "DRAFT") throw new ServerError("POST_NOT_FOUND");
-  if (post.userEmail !== userEmail) throw new ServerError("FORBIDDEN");
-  await prisma.$transaction(async (tx) => {
-    await deletePostTags(tx, post.id);
-    await removePostBySlug(tx, slug);
-  });
+  const parsed = postSlugSchema.safeParse({ slug });
+  if (!parsed.success) throw new ServerError("INVALID_REQUEST");
+
+  try {
+    const post = await findPostBySlug(slug);
+    if (!post || post.status === "DRAFT") throw new ServerError("POST_NOT_FOUND");
+    if (post.userEmail !== userEmail) throw new ServerError("FORBIDDEN");
+    await prisma.$transaction(async (tx) => {
+      await deletePostTags(tx, post.id);
+      await removePostBySlug(tx, slug);
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === "P2025") {
+        throw new ServerError("POST_NOT_FOUND");
+      }
+    }
+
+    throw error;
+  }
 }
 
 export async function getPostManagementOverview(userEmail: string) {

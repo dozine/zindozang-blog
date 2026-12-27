@@ -2,6 +2,7 @@
 import { publishedPostWhere } from "@/lib/data/postStatus";
 import { Prisma } from "@prisma/client";
 import { NextRequest } from "next/server";
+import { duplicateTagResponseSchema } from "@/lib/zod/tag";
 import prisma from "@/lib/db/prisma";
 import { getAuthSession } from "@/server/auth/session";
 import { GET as listPosts, POST as createPost } from "@/app/api/posts/route";
@@ -161,7 +162,7 @@ test("post creation and update preserve their response shapes", async () => {
   const created = await createPost(
     request("POST", { title: post.title, desc: post.desc, slug: post.slug })
   );
-  expect(created.status).toBe(200);
+  expect(created.status).toBe(201);
   expect(await created.json()).toEqual({
     ...publicPostFields,
     tags: [publicTag],
@@ -187,7 +188,7 @@ test("category list and creation expose only the declared fields", async () => {
   expect(await (await listCategories()).json()).toEqual([publicCategory]);
   const result = await createCategory(request("POST", { slug: "notes", title: "Notes" }));
   expect(result.status).toBe(201);
-  expect(await result.json()).toEqual({ message: "카테고리 생성 완료", category: publicCategory });
+  expect(await result.json()).toEqual(publicCategory);
 });
 
 test("tag list, duplicate response and detail expose only declared fields", async () => {
@@ -237,14 +238,14 @@ test("server post views keep Date values and exclude database-only fields", asyn
   });
 });
 
-test("category deletion returns the declared category shape", async () => {
+test("category deletion returns 204 without a body", async () => {
   db.category.findUnique.mockResolvedValueOnce(category);
   db.category.delete.mockResolvedValue(category);
   const response = await deleteCategory(
     new NextRequest("http://localhost/api/categories?id=category-1", { method: "DELETE" })
   );
-  expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ message: "카테고리 삭제 완료", deleted: publicCategory });
+  expect(response.status).toBe(204);
+  expect(await response.text()).toBe("");
   expect(db.post.updateMany).toHaveBeenCalledWith({
     where: { catSlug: category.slug },
     data: { catSlug: null },
@@ -252,13 +253,13 @@ test("category deletion returns the declared category shape", async () => {
   expect(db.category.delete).toHaveBeenCalledWith({ where: { id: "category-1" } });
 });
 
-test("tag creation and deletion retain their response shapes", async () => {
+test("tag creation returns data and deletion returns 204", async () => {
   db.tag.findUnique.mockResolvedValue(null);
   db.tag.create.mockResolvedValue(tag);
   expect(await (await createTag(request("POST", { name: "React" }))).json()).toEqual(publicTag);
-  expect(await (await deleteTag(request("DELETE"), tagParams)).json()).toEqual({
-    message: "태그가 삭제되었습니다.",
-  });
+  const deleted = await deleteTag(request("DELETE"), tagParams);
+  expect(deleted.status).toBe(204);
+  expect(await deleted.text()).toBe("");
 });
 
 test("visitor GET and both tracking outcomes match their contracts", async () => {
@@ -425,7 +426,7 @@ test("카테고리 없이 글을 생성하고 응답에도 null을 반환한다"
   const response = await createPost(
     request("POST", { title: post.title, desc: post.desc, slug: post.slug, catSlug: null })
   );
-  expect(response.status).toBe(200);
+  expect(response.status).toBe(201);
   expect((await response.json()).catSlug).toBeNull();
   expect(db.post.create.mock.calls[0][0].data.catSlug).toBeUndefined();
 });
@@ -464,7 +465,7 @@ test("기존 미분류 slug도 일반 카테고리로 생성할 수 있다", asy
   const response = await createCategory(request("POST", { slug: other.slug, title: other.title }));
 
   expect(response.status).toBe(201);
-  expect((await response.json()).category.slug).toBe(other.slug);
+  expect((await response.json()).slug).toBe(other.slug);
 });
 
 test("draft posts stay hidden from the detail endpoint even for their author", async () => {
@@ -507,7 +508,7 @@ test("post creation and update persist the selected body font", async () => {
   const response = await createPost(
     request("POST", { title: post.title, desc: post.desc, slug: post.slug, fontFamily: "nanum" })
   );
-  expect(response.status).toBe(200);
+  expect(response.status).toBe(201);
   expect((await response.json()).fontFamily).toBe("nanum");
   expect(db.post.create).toHaveBeenCalledWith({
     data: expect.objectContaining({ fontFamily: "nanum" }),
@@ -545,7 +546,7 @@ test.each([undefined, "", "   "])("an empty optional slug uses the title: %s", a
       ...(slug !== undefined ? { slug } : {}),
     })
   );
-  expect(response.status).toBe(200);
+  expect(response.status).toBe(201);
   expect(db.post.create).toHaveBeenCalledWith({
     data: expect.objectContaining({ slug: "새-글-제목" }),
   });
@@ -557,7 +558,7 @@ test("a custom slug overrides the title and is normalized", async () => {
   const response = await createPost(
     request("POST", { title: "원래 제목", desc: "본문", slug: "  My Custom 주소!  " })
   );
-  expect(response.status).toBe(200);
+  expect(response.status).toBe(201);
   expect(db.post.create).toHaveBeenCalledWith({
     data: expect.objectContaining({ slug: "my-custom-주소" }),
   });
@@ -882,4 +883,35 @@ test.each([
   expect(db.category.findUnique).not.toHaveBeenCalled();
   expect(db.tag.findUnique).not.toHaveBeenCalled();
   expect(db.$transaction).not.toHaveBeenCalled();
+});
+
+test("게시글 삭제는 204와 빈 본문을 반환한다", async () => {
+  db.post.findUnique.mockResolvedValue(fullPost);
+  const response = await deletePost(request("DELETE"), slugParams);
+  expect(response.status).toBe(204);
+  expect(response.body).toBeNull();
+  expect(await response.text()).toBe("");
+  expect(db.post.delete).toHaveBeenCalled();
+});
+
+test("태그 동시 생성 충돌도 409 응답에 기존 태그의 공개 필드를 담는다", async () => {
+  db.tag.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(tag);
+  db.tag.create.mockRejectedValueOnce(
+    new Prisma.PrismaClientKnownRequestError("duplicate", {
+      code: "P2002",
+      clientVersion: "test",
+    })
+  );
+
+  const response = await createTag(request("POST", { name: " React " }));
+  expect(response.status).toBe(409);
+  const body = await response.json();
+  expect(duplicateTagResponseSchema.parse(body)).toEqual(body);
+  expect(body).toEqual({
+    code: "TAG_ALREADY_EXISTS",
+    message: "이미 존재하는 태그 이름입니다.",
+    data: { existingTag: publicTag },
+  });
+  expect(db.tag.findUnique).toHaveBeenCalledTimes(2);
+  expect(db.tag.create).toHaveBeenCalledTimes(1);
 });

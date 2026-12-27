@@ -18,6 +18,11 @@ export const tagWithPostCountResponseSchema = tagResponseSchema.extend({
 });
 export const tagListResponseSchema = z.array(tagWithPostCountResponseSchema);
 
-export const deleteTagResponseSchema = z.object({ message: z.string() });
-export const tagErrorResponseSchema = z.object({ message: z.string() });
-export const duplicateTagResponseSchema = z.union([tagResponseSchema, tagErrorResponseSchema]);
+export const tagErrorResponseSchema = z.object({
+  code: z.string(),
+  message: z.string(),
+});
+export const duplicateTagResponseSchema = tagErrorResponseSchema.extend({
+  code: z.literal("TAG_ALREADY_EXISTS"),
+  data: z.object({ existingTag: tagResponseSchema }).optional(),
+});

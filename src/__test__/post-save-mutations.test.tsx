@@ -49,7 +49,7 @@ test("게시글 수정 실패 시 캐시를 갱신하지 않고 오류를 전달
 });
 
 test("게시글 수정 성공 시 게시글과 태그 캐시를 갱신한다", async () => {
-  jest.mocked(updatePost).mockResolvedValue(undefined);
+  jest.mocked(updatePost).mockResolvedValue({ slug: "hello" } as CreatePostResponse);
   const { client, wrapper } = setup();
   const { result } = renderHook(() => useUpdatePost(), { wrapper });
   await act(async () => {

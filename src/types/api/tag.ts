@@ -2,7 +2,6 @@ import type { z } from "zod";
 import type {
   createTagSchema,
   tagByIdSchema,
-  deleteTagResponseSchema,
   tagErrorResponseSchema,
   duplicateTagResponseSchema,
   tagResponseSchema,
@@ -24,8 +23,9 @@ export type CreateTagResponse = TagResponse;
 
 /** 상세 조회에 포함되는 연결 정보와 공개 게시글. */
 export type TagDetailResponse = z.infer<typeof tagDetailResponseSchema>;
-export type DeleteTagResponse = z.infer<typeof deleteTagResponseSchema>;
+/** 204 No Content: 응답 본문 없음. */
+export type DeleteTagResponse = void;
 
-/** 중복 409 응답은 기존 태그 또는 오류 메시지가 될 수 있다. */
+/** 오류 응답은 code·message를 포함하고, 중복 409 응답은 기존 태그 정보를 추가할 수 있다. */
 export type TagErrorResponse = z.infer<typeof tagErrorResponseSchema>;
 export type DuplicateTagResponse = z.infer<typeof duplicateTagResponseSchema>;

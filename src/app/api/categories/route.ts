@@ -1,70 +1,84 @@
-import { serverErrorResponse } from "@/server/errors/serverErrorResponse";
-import { errorResponse } from "@/server/errors/errorResponse";
+import { NextRequest, NextResponse } from "next/server";
+
 import { requireAdmin } from "@/server/auth";
 import { getAuthSession } from "@/server/auth/session";
-import { NextRequest, NextResponse } from "next/server";
+
+import { errorResponse } from "@/server/errors/errorResponse";
+import { ServerError } from "@/server/errors/serverError";
+
 import {
   listCategories,
   createCategory,
   deleteCategory,
 } from "@/server/categories/categoryService";
+
 import { toCategoryResponse } from "@/lib/serializers/responses";
+
 import { createCategorySchema, deleteCategorySchema } from "@/lib/zod/category";
 import { parseApiRequest } from "@/lib/zod/request";
 
 export async function GET() {
   try {
     const categories = await listCategories();
-    return NextResponse.json(categories.map(toCategoryResponse), { status: 200 });
-  } catch (err) {
-    return serverErrorResponse(err, { context: "카테고리 조회 오류:" });
+
+    const data = categories.map(toCategoryResponse);
+    return NextResponse.json(data, { status: 200 });
+  } catch (error) {
+    if (error instanceof ServerError) {
+      return errorResponse(error.code);
+    }
+
+    console.error("카테고리 조회 오류:", error);
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 }
 
-export async function POST(req: NextRequest) {
+export async function POST(request: NextRequest) {
   try {
-    const email = (await getAuthSession())?.user?.email;
-    requireAdmin(email);
+    const session = await getAuthSession();
+    const userEmail = session?.user?.email;
+    requireAdmin(userEmail);
 
-    const parsed = await parseApiRequest(req, createCategorySchema);
-    if (parsed.success === false) return parsed.response;
-    const newCategory = await createCategory(parsed.data, email);
+    const parsedBody = await parseApiRequest(request, createCategorySchema);
+    if (!parsedBody.success) {
+      return parsedBody.response;
+    }
 
-    return NextResponse.json(
-      { message: "카테고리 생성 완료", category: toCategoryResponse(newCategory) },
-      { status: 201 }
-    );
-  } catch (err) {
-    return serverErrorResponse(err, {
-      context: "카테고리 생성 오류:",
-      prismaErrors: { P2002: "CATEGORY_ALREADY_EXISTS" },
-    });
+    const category = await createCategory(parsedBody.data, userEmail);
+
+    const data = toCategoryResponse(category);
+    return NextResponse.json(data, { status: 201 });
+  } catch (error) {
+    if (error instanceof ServerError) {
+      return errorResponse(error.code);
+    }
+
+    console.error("카테고리 생성 오류:", error);
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 }
 
-// DELETE API 함수 - 카테고리 삭제 및 게시글 분류 해제
-export async function DELETE(req: NextRequest) {
+export async function DELETE(request: NextRequest) {
   try {
-    const email = (await getAuthSession())?.user?.email;
-    requireAdmin(email);
+    const session = await getAuthSession();
+    const userEmail = session?.user?.email;
+    requireAdmin(userEmail);
 
-    const { searchParams } = new URL(req.url);
-    const parsed = deleteCategorySchema.safeParse({ id: searchParams.get("id") });
-    if (!parsed.success) {
+    const { searchParams } = new URL(request.url);
+    const parsedQuery = deleteCategorySchema.safeParse({ id: searchParams.get("id") });
+    if (!parsedQuery.success) {
       return errorResponse("INVALID_REQUEST", { message: "카테고리 id가 없습니다." });
     }
-    const { id } = parsed.data;
 
-    const deleted = await deleteCategory(id, email);
+    await deleteCategory(parsedQuery.data.id, userEmail);
 
-    return NextResponse.json(
-      { message: "카테고리 삭제 완료", deleted: toCategoryResponse(deleted) },
-      { status: 200 }
-    );
-  } catch (err) {
-    return serverErrorResponse(err, {
-      context: "카테고리 삭제 오류:",
-      prismaErrors: { P2025: "CATEGORY_NOT_FOUND" },
-    });
+    return new NextResponse(null, { status: 204 });
+  } catch (error) {
+    if (error instanceof ServerError) {
+      return errorResponse(error.code);
+    }
+
+    console.error("카테고리 삭제 오류:", error);
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 }

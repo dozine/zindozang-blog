@@ -1,4 +1,4 @@
-import { visitorApi } from "@/lib/api/visitorApi";
+import { trackVisitor } from "@/lib/api/visitorApi";
 
 const originalFetch = global.fetch;
 beforeEach(() => {
@@ -7,12 +7,10 @@ beforeEach(() => {
     configurable: true,
     value: "https://www.google.com/search?q=hello",
   });
-  global.fetch = jest
-    .fn()
-    .mockResolvedValue({
-      ok: true,
-      json: async () => ({ todayVisitors: 1, totalVisitors: 10, counted: true }),
-    });
+  global.fetch = jest.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({ todayVisitors: 1, totalVisitors: 10, counted: true }),
+  });
 });
 afterEach(() => {
   global.fetch = originalFetch;
@@ -20,7 +18,7 @@ afterEach(() => {
   Object.defineProperty(document, "referrer", { configurable: true, value: "" });
 });
 test("API 요청의 Referer 대신 문서의 외부 출처와 현재 페이지 경로를 전송한다", async () => {
-  await visitorApi.trackVisitor();
+  await trackVisitor();
   expect(fetch).toHaveBeenCalledWith(
     "/api/visitor",
     expect.objectContaining({

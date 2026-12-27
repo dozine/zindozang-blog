@@ -24,12 +24,4 @@ export const categoryResponseSchema = z.object({
   img: z.string().nullable(),
 });
 export const categoryListResponseSchema = z.array(categoryResponseSchema);
-export const createCategoryResponseSchema = z.object({
-  message: z.string(),
-  category: categoryResponseSchema,
-});
-
-export const deleteCategoryResponseSchema = z.object({
-  message: z.string(),
-  deleted: categoryResponseSchema,
-});
+export const createCategoryResponseSchema = categoryResponseSchema;

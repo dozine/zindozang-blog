@@ -1,48 +1,74 @@
-import { requireAdmin } from "@/server/auth";
-import { draftErrorResponse } from "@/server/errors/draftErrorResponse";
-import { errorResponse } from "@/server/errors/errorResponse";
-import { toDraftResponse } from "@/lib/serializers/responses";
-import type { DraftIdRequest } from "@/types/api/draft";
-import { parseApiRequest } from "@/lib/zod/request";
-import { deleteDraftSchema, draftIdSchema } from "@/lib/zod/draft";
 import { NextRequest, NextResponse } from "next/server";
+
+import { requireAdmin } from "@/server/auth";
 import { getAuthSession } from "@/server/auth/session";
+
+import { errorResponse } from "@/server/errors/errorResponse";
+import { ServerError } from "@/server/errors/serverError";
+
 import { getDraft, deleteDraft } from "@/server/drafts/draftService";
+
+import { toDraftResponse } from "@/lib/serializers/responses";
+
+import { deleteDraftSchema, draftIdSchema } from "@/lib/zod/draft";
+import { parseApiRequest } from "@/lib/zod/request";
+
+import type { DraftIdRequest } from "@/types/api/draft";
 
 interface DraftRouteContext {
   params: Promise<DraftIdRequest>;
 }
 
-export async function GET(_req: NextRequest, { params }: DraftRouteContext) {
+export async function GET(_request: NextRequest, { params }: DraftRouteContext) {
   try {
-    const email = (await getAuthSession())?.user?.email;
-    requireAdmin(email);
+    const session = await getAuthSession();
+    const userEmail = session?.user?.email;
+    requireAdmin(userEmail);
+
     const parsedParams = draftIdSchema.safeParse(await params);
     if (!parsedParams.success) {
       return errorResponse("INVALID_REQUEST", { message: "유효하지 않은 초안 ID입니다." });
     }
-    const { id } = parsedParams.data;
-    const post = await getDraft(id, email);
-    return NextResponse.json(toDraftResponse(post), { headers: { "Cache-Control": "no-store" } });
+
+    const draft = await getDraft(parsedParams.data.id, userEmail);
+
+    const data = toDraftResponse(draft);
+    return NextResponse.json(data, { status: 200, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    return draftErrorResponse(error);
+    if (error instanceof ServerError) {
+      return errorResponse(error.code);
+    }
+
+    console.error("초안 조회 오류:", error);
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 }
 
-export async function DELETE(req: NextRequest, { params }: DraftRouteContext) {
+export async function DELETE(request: NextRequest, { params }: DraftRouteContext) {
   try {
-    const email = (await getAuthSession())?.user?.email;
-    requireAdmin(email);
-    const parsedBody = await parseApiRequest(req, deleteDraftSchema);
-    if (!parsedBody.success) return parsedBody.response;
+    const session = await getAuthSession();
+    const userEmail = session?.user?.email;
+    requireAdmin(userEmail);
+
     const parsedParams = draftIdSchema.safeParse(await params);
     if (!parsedParams.success) {
       return errorResponse("INVALID_REQUEST", { message: "유효하지 않은 초안 ID입니다." });
     }
-    const { id } = parsedParams.data;
-    await deleteDraft(id, parsedBody.data, email);
-    return NextResponse.json({ success: true }, { headers: { "Cache-Control": "no-store" } });
+
+    const parsedBody = await parseApiRequest(request, deleteDraftSchema);
+    if (!parsedBody.success) {
+      return parsedBody.response;
+    }
+
+    await deleteDraft(parsedParams.data.id, parsedBody.data, userEmail);
+
+    return new NextResponse(null, { status: 204, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    return draftErrorResponse(error);
+    if (error instanceof ServerError) {
+      return errorResponse(error.code);
+    }
+
+    console.error("초안 삭제 오류:", error);
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 }

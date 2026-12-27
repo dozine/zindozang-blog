@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDraftsQuery, useDeleteDraft } from "@/queries/draft";
+import { draftIdSchema, deleteDraftSchema } from "@/lib/zod/draft";
 import { getErrorMessage } from "@/lib/utils/error";
 import type { DraftResponse } from "@/types/api/draft";
 import styles from "./draftPicker.module.css";
@@ -16,6 +17,7 @@ export default function DraftPicker({
   onSelect: (draft: DraftResponse) => void;
   onDeleted: (draft: DraftResponse) => void;
 }) {
+  const [validationError, setValidationError] = useState("");
   const ref = useRef<HTMLDialogElement>(null);
   const {
     data: drafts = [],
@@ -32,19 +34,29 @@ export default function DraftPicker({
     reset,
   } = useDeleteDraft();
   const error = isError ? getErrorMessage(listError, "초안을 불러오지 못했습니다.") : "";
-  const deleteError = mutationError
-    ? getErrorMessage(mutationError, "초안을 삭제하지 못했습니다.")
-    : "";
+  const deleteError =
+    validationError ||
+    (mutationError ? getErrorMessage(mutationError, "초안을 삭제하지 못했습니다.") : "");
   const deletingId = deleting ? (variables?.id ?? "") : "";
   const deleteInProgress = useRef(false);
   useEffect(() => {
     ref.current?.showModal();
   }, []);
   const retry = () => {
+    setValidationError("");
     reset();
     void refetch();
   };
   async function remove(draft: DraftResponse) {
+    if (deleteInProgress.current) return;
+    reset();
+    setValidationError("");
+    const id = draftIdSchema.safeParse({ id: draft.id });
+    const body = deleteDraftSchema.safeParse({ updatedAt: draft.updatedAt });
+    if (!id.success || !body.success) {
+      setValidationError("삭제할 초안 정보를 다시 불러와주세요.");
+      return;
+    }
     if (
       deleteInProgress.current ||
       !window.confirm(
@@ -56,7 +68,7 @@ export default function DraftPicker({
       return;
     deleteInProgress.current = true;
     try {
-      await deleteDraft(draft);
+      await deleteDraft({ ...id.data, ...body.data });
       onDeleted(draft);
     } catch {
       // The mutation exposes the error while keeping the list intact.

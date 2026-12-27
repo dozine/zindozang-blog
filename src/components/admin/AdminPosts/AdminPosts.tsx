@@ -4,6 +4,8 @@ import styles from "./AdminPosts.module.css";
 import sharedStyles from "../adminCommon.module.css";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { postSlugSchema } from "@/lib/zod/post";
+import { draftIdSchema, deleteDraftSchema } from "@/lib/zod/draft";
 import { getErrorMessage } from "@/lib/utils/error";
 import AdminMutationFeedback from "../AdminMutationFeedback/AdminMutationFeedback";
 import { useDeletePost } from "@/queries/post";
@@ -21,14 +23,37 @@ export default function AdminPosts({ posts, filters }: AdminPostsProps) {
   const router = useRouter();
   const [refreshing, startTransition] = useTransition();
   const [deletion, setDeletion] = useState<AdminDeletion | null>(null);
+  const [localError, setLocalError] = useState("");
   const [message, setMessage] = useState("");
   const deleting = useRef(false);
   const pending = deletePost.isPending || deleteDraft.isPending || refreshing;
   const error = deletePost.error || deleteDraft.error;
 
+  async function removePost(post: AdminPostRow) {
+    if (post.status === "DRAFT") {
+      const id = draftIdSchema.safeParse({ id: post.id });
+      const body = deleteDraftSchema.safeParse({ updatedAt: post.updatedAt });
+      if (!id.success || !body.success) {
+        const message = "삭제할 초안 정보를 다시 불러와주세요.";
+        setLocalError(message);
+        throw new Error(message);
+      }
+      await deleteDraft.mutateAsync({ ...id.data, ...body.data });
+    } else {
+      const parsed = postSlugSchema.safeParse({ slug: post.slug });
+      if (!parsed.success) {
+        const message = "삭제할 게시글 주소가 없습니다.";
+        setLocalError(message);
+        throw new Error(message);
+      }
+      await deletePost.mutateAsync(parsed.data.slug);
+    }
+  }
+
   async function confirmDelete() {
     if (!deletion || pending || deleting.current) return;
     deleting.current = true;
+    setLocalError("");
     try {
       await deletion.onConfirm();
       setDeletion(null);
@@ -57,7 +82,7 @@ export default function AdminPosts({ posts, filters }: AdminPostsProps) {
       </header>
       <AdminMutationFeedback
         message={message}
-        error={error ? getErrorMessage(error, "삭제 중 오류가 발생했습니다.") : ""}
+        error={localError || (error ? getErrorMessage(error, "삭제 중 오류가 발생했습니다.") : "")}
         deletion={deletion}
         pending={pending}
         onConfirm={confirmDelete}
@@ -130,20 +155,15 @@ export default function AdminPosts({ posts, filters }: AdminPostsProps) {
                       <div className={sharedStyles.actions}>
                         <Link href={editUrl}>{draft ? "이어쓰기" : "수정"}</Link>
                         <button
-                          disabled={pending}
+                          disabled={pending || (!draft && !post.slug.trim())}
                           onClick={() => {
                             deletePost.reset();
                             deleteDraft.reset();
                             setMessage("");
+                            setLocalError("");
                             setDeletion({
                               label: post.title || "제목 없는 글",
-                              onConfirm: () =>
-                                draft
-                                  ? deleteDraft.mutateAsync({
-                                      id: post.id,
-                                      updatedAt: post.updatedAt,
-                                    })
-                                  : deletePost.mutateAsync(post.slug),
+                              onConfirm: () => removePost(post),
                               warning:
                                 "글과 연결된 태그 정보가 삭제됩니다. 삭제한 글은 복구할 수 없습니다.",
                             });

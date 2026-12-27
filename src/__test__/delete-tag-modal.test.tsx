@@ -31,18 +31,18 @@ function setup() {
 beforeEach(() => jest.resetAllMocks());
 
 test("삭제 성공 시 관련 캐시를 갱신하고 모달을 닫는다", async () => {
-  jest.mocked(deleteTag).mockResolvedValue({ success: true });
+  jest.mocked(deleteTag).mockResolvedValue(undefined);
   const { client, onClose, onSuccessDelete } = setup();
   fireEvent.click(screen.getByRole("button", { name: "삭제" }));
   await waitFor(() => expect(onSuccessDelete).toHaveBeenCalledWith("tag-1"));
-  expect(deleteTag).toHaveBeenCalledWith("tag-1");
+  expect(deleteTag).toHaveBeenCalledWith("tag-1", expect.any(Object));
   expect(client.getQueryState(tagQueryKeys.all)?.isInvalidated).toBe(true);
   expect(client.getQueryState(postQueryKeys.detail("hello"))?.isInvalidated).toBe(true);
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
 test("삭제 실패 시 오류를 표시하고 모달을 유지한다", async () => {
-  jest.mocked(deleteTag).mockResolvedValue({ success: false, error: "삭제할 수 없습니다" });
+  jest.mocked(deleteTag).mockRejectedValue(new Error("삭제할 수 없습니다"));
   const { client, onClose, onSuccessDelete } = setup();
   fireEvent.click(screen.getByRole("button", { name: "삭제" }));
   expect(await screen.findByText("삭제할 수 없습니다")).toBeTruthy();
@@ -52,7 +52,7 @@ test("삭제 실패 시 오류를 표시하고 모달을 유지한다", async ()
 });
 
 test("태그 선택을 바꾸면 이전 삭제 오류가 사라진다", async () => {
-  jest.mocked(deleteTag).mockResolvedValue({ success: false, error: "삭제할 수 없습니다" });
+  jest.mocked(deleteTag).mockRejectedValue(new Error("삭제할 수 없습니다"));
   setup();
   fireEvent.click(screen.getByRole("button", { name: "삭제" }));
   expect(await screen.findByText("삭제할 수 없습니다")).toBeTruthy();

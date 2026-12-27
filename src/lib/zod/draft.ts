@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_POST_TAGS } from "@/lib/constants/post";
 import { requiredText } from "./common";
 import { postRecoverySchema } from "./postRecovery";
 import { updatePostSchema, postSlugInputSchema } from "./post";
@@ -13,7 +14,12 @@ export const saveDraftSchema = z
   .object({
     id: draftIdValueSchema.optional(),
     updatedAt: z.iso.datetime().nullable().optional(),
-    content: draftContentSchema,
+    content: draftContentSchema.extend({
+      tags: draftContentSchema.shape.tags.max(
+        MAX_POST_TAGS,
+        `태그는 최대 ${MAX_POST_TAGS}개까지만 추가할 수 있습니다.`
+      ),
+    }),
   })
   .refine((data) => !data.id || data.updatedAt !== undefined, "초안을 다시 불러와주세요.");
 export const publishDraftSchema = updatePostSchema.extend({
@@ -29,4 +35,3 @@ export const draftResponseSchema = z.object({
 
 export const draftListResponseSchema = z.array(draftResponseSchema);
 export const draftIdSchema = z.object({ id: draftIdValueSchema });
-export const deleteDraftResponseSchema = z.object({ success: z.literal(true) });

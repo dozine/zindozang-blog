@@ -47,9 +47,7 @@ afterAll(() => {
   mockAlert.mockRestore();
 });
 test("초안 편집기를 연결하고 확인 후에만 버전을 포함해 삭제한다", async () => {
-  jest
-    .mocked(fetch)
-    .mockResolvedValue({ ok: true, json: async () => ({ success: true }) } as Response);
+  jest.mocked(fetch).mockResolvedValue({ ok: true, status: 204 } as Response);
   render(<AdminPosts posts={props.posts} filters={props.filters} />);
   expect(screen.getByRole("link", { name: "이어쓰기" })).toHaveAttribute(
     "href",
@@ -97,9 +95,7 @@ test("태그 추가 실패 시 오류와 입력을 유지한다", async () => {
 });
 
 test("캐시 갱신이 끝날 때까지 삭제 버튼을 잠그고 중복 요청을 방지한다", async () => {
-  jest
-    .mocked(fetch)
-    .mockResolvedValue({ ok: true, json: async () => ({ success: true }) } as Response);
+  jest.mocked(fetch).mockResolvedValue({ ok: true, status: 204 } as Response);
   let finishInvalidation: () => void = () => {};
   mockInvalidate.mockImplementationOnce(
     () =>
@@ -146,10 +142,7 @@ test("게시글 삭제는 글과 태그 캐시를 갱신하고 초안 캐시는 
 test("카테고리 추가는 이름을 전송하고 성공한 경우에만 폼을 비운다", async () => {
   jest.mocked(fetch).mockResolvedValue({
     ok: true,
-    json: async () => ({
-      message: "추가했습니다.",
-      category: { id: "new", title: "Dev Notes", slug: "dev-notes", img: null },
-    }),
+    json: async () => ({ id: "new", title: "Dev Notes", slug: "dev-notes", img: null }),
   } as Response);
   render(<AdminTaxonomies categories={props.categories} tags={props.tags} />);
   const input = screen.getAllByLabelText("이름")[0];
@@ -169,7 +162,11 @@ test("태그 선택용 mutation이 기존 태그를 반환해도 어드민에서
   jest.mocked(fetch).mockResolvedValue({
     ok: false,
     status: 409,
-    json: async () => ({ data: { existingTag: { id: "tag-1", name: "React" } } }),
+    json: async () => ({
+      code: "TAG_ALREADY_EXISTS",
+      message: "이미 존재하는 태그 이름입니다.",
+      data: { existingTag: { id: "tag-1", name: "React" } },
+    }),
   } as Response);
   render(<AdminTaxonomies categories={props.categories} tags={props.tags} />);
   const input = screen.getAllByLabelText("이름")[1];
@@ -213,4 +210,44 @@ test("카테고리 삭제 실패 시 삭제 확인과 오류를 유지한다", a
   expect(screen.getByRole("region", { name: "삭제 확인" })).toHaveTextContent("개발");
   expect(mockRefresh).not.toHaveBeenCalled();
   expect(mockInvalidate).not.toHaveBeenCalled();
+});
+
+test.each([
+  [0, "한글", "카테고리 추가", "카테고리 이름은 영문, 숫자, 공백, 하이픈만 사용할 수 있습니다."],
+  [0, "   ", "카테고리 추가", "카테고리 이름을 입력해주세요."],
+  [1, "   ", "태그 추가", "태그 이름을 입력해주세요."],
+])(
+  "관리자 추가 폼은 잘못된 입력을 요청 전에 차단한다: %s %s",
+  async (index, value, button, message) => {
+    render(<AdminTaxonomies categories={props.categories} tags={props.tags} />);
+    const input = screen.getAllByLabelText("이름")[index];
+    fireEvent.change(input, { target: { value } });
+    fireEvent.click(screen.getByRole("button", { name: button }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(input).toHaveValue(value);
+    expect(mockRefresh).not.toHaveBeenCalled();
+  }
+);
+
+test("관리자 태그 폼은 검증 실패 후 수정한 이름을 정리해서 전송한다", async () => {
+  jest.mocked(fetch).mockResolvedValue({
+    ok: true,
+    json: async () => ({ id: "new", name: "React" }),
+  } as Response);
+  render(<AdminTaxonomies categories={props.categories} tags={props.tags} />);
+  const input = screen.getAllByLabelText("이름")[1];
+  fireEvent.change(input, { target: { value: "   " } });
+  fireEvent.click(screen.getByRole("button", { name: "태그 추가" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("태그 이름을 입력해주세요.");
+
+  fireEvent.change(input, { target: { value: " React " } });
+  fireEvent.click(screen.getByRole("button", { name: "태그 추가" }));
+  await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
+  expect(fetch).toHaveBeenCalledWith(
+    "/api/tags",
+    expect.objectContaining({ body: JSON.stringify({ name: "React" }) })
+  );
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(input).toHaveValue("");
 });

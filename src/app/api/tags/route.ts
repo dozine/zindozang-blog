@@ -1,41 +1,61 @@
-import { errorResponse } from "@/server/errors/errorResponse";
-import { serverErrorResponse } from "@/server/errors/serverErrorResponse";
-import { requireAdmin } from "@/server/auth";
-import { getAuthSession } from "@/server/auth/session";
-import { listTags, createTag, DuplicateTagError } from "@/server/tags/tagService";
-import { toTagResponse, toTagWithPostCountResponse } from "@/lib/serializers/responses";
-import { createTagSchema } from "@/lib/zod/tag";
-import { parseApiRequest } from "@/lib/zod/request";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(_req: NextRequest) {
+import { requireAdmin } from "@/server/auth";
+import { getAuthSession } from "@/server/auth/session";
+
+import { errorResponse } from "@/server/errors/errorResponse";
+import { ServerError } from "@/server/errors/serverError";
+
+import { listTags, createTag, DuplicateTagError } from "@/server/tags/tagService";
+
+import { toTagResponse, toTagWithPostCountResponse } from "@/lib/serializers/responses";
+
+import { parseApiRequest } from "@/lib/zod/request";
+import { createTagSchema } from "@/lib/zod/tag";
+
+export async function GET(_request: NextRequest) {
   try {
     const tags = await listTags();
-    return NextResponse.json(tags.map(toTagWithPostCountResponse), { status: 200 });
+
+    const data = tags.map(toTagWithPostCountResponse);
+    return NextResponse.json(data, { status: 200 });
   } catch (error) {
-    return serverErrorResponse(error, { context: "태그 조회 중 오류 발생:" });
+    if (error instanceof ServerError) {
+      return errorResponse(error.code);
+    }
+
+    console.error("태그 조회 오류:", error);
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 }
 
-export async function POST(req: NextRequest) {
+export async function POST(request: NextRequest) {
   try {
-    const email = (await getAuthSession())?.user?.email;
-    requireAdmin(email);
+    const session = await getAuthSession();
+    const userEmail = session?.user?.email;
+    requireAdmin(userEmail);
 
-    const parsed = await parseApiRequest(req, createTagSchema);
-    if (parsed.success === false) return parsed.response;
-    const newTag = await createTag(parsed.data, email);
+    const parsedBody = await parseApiRequest(request, createTagSchema);
+    if (!parsedBody.success) {
+      return parsedBody.response;
+    }
 
-    return NextResponse.json(toTagResponse(newTag), { status: 201 });
+    const tag = await createTag(parsedBody.data, userEmail);
+
+    const data = toTagResponse(tag);
+    return NextResponse.json(data, { status: 201 });
   } catch (error) {
     if (error instanceof DuplicateTagError) {
       return errorResponse("TAG_ALREADY_EXISTS", {
         data: { existingTag: toTagResponse(error.existingTag) },
       });
     }
-    return serverErrorResponse(error, {
-      context: "태그 생성 중 오류 발생:",
-      prismaErrors: { P2002: "TAG_ALREADY_EXISTS" },
-    });
+
+    if (error instanceof ServerError) {
+      return errorResponse(error.code);
+    }
+
+    console.error("태그 생성 오류:", error);
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 }

@@ -1,5 +1,5 @@
 import { normalizePostSlug } from "@/lib/utils/slug";
-import { DEFAULT_POST_FONT, POST_PER_PAGE } from "@/lib/constants/post";
+import { DEFAULT_POST_FONT, POST_PER_PAGE, MAX_POST_TAGS } from "@/lib/constants/post";
 import { z } from "zod";
 import { requiredText } from "./common";
 import { createPageQuerySchema } from "./pagination";
@@ -41,6 +41,7 @@ const postFields = {
     .array(requiredText("유효한 태그 ID가 필요합니다."), {
       error: "태그 목록을 확인해주세요.",
     })
+    .max(MAX_POST_TAGS, `태그는 최대 ${MAX_POST_TAGS}개까지만 추가할 수 있습니다.`)
     .optional(),
 };
 
@@ -84,7 +85,6 @@ export const postListResponseSchema = z.object({
   posts: z.array(postResponseSchema),
   count: z.number(),
 });
-export const deletePostResponseSchema = z.object({ message: z.string() });
 
 /** MongoDB skip에 전달할 수 있는 범위의 양의 정수 페이지만 허용한다. */
 export const postListQuerySchema = createPageQuerySchema(POST_PER_PAGE);

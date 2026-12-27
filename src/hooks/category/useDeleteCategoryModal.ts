@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useCallback, ChangeEvent } from "react";
 import { useDeleteCategory } from "@/queries/category";
+import { deleteCategorySchema } from "@/lib/zod/category";
 import { getErrorMessage } from "@/lib/utils/error";
 
 interface UseDeleteCategoryModalProps {
@@ -36,13 +37,14 @@ export function useDeleteCategoryModal({
   );
 
   const handleDeleteSubmit = useCallback(async (): Promise<void> => {
-    if (!selectedCategoryId) {
+    const parsed = deleteCategorySchema.safeParse({ id: selectedCategoryId });
+    if (!parsed.success) {
       setLocalError("삭제할 카테고리를 선택해주세요.");
       return;
     }
     setLocalError(null);
     try {
-      await deleteCategory(selectedCategoryId);
+      await deleteCategory(parsed.data.id);
     } catch {
       return;
     }

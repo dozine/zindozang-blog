@@ -1,35 +1,65 @@
-import { requireAdmin } from "@/server/auth";
-import { draftErrorResponse } from "@/server/errors/draftErrorResponse";
-import { toDraftResponse } from "@/lib/serializers/responses";
 import { NextRequest, NextResponse } from "next/server";
+
+import { requireAdmin } from "@/server/auth";
 import { getAuthSession } from "@/server/auth/session";
-import { parseApiRequest } from "@/lib/zod/request";
-import { saveDraftSchema } from "@/lib/zod/draft";
+
+import { errorResponse } from "@/server/errors/errorResponse";
+import { ServerError } from "@/server/errors/serverError";
+
 import { listDrafts, saveDraft } from "@/server/drafts/draftService";
+
+import { toDraftResponse } from "@/lib/serializers/responses";
+
+import { saveDraftSchema } from "@/lib/zod/draft";
+import { parseApiRequest } from "@/lib/zod/request";
 
 export async function GET() {
   try {
-    const email = (await getAuthSession())?.user?.email;
-    requireAdmin(email);
-    const posts = await listDrafts(email);
-    return NextResponse.json(posts.map(toDraftResponse), {
+    const session = await getAuthSession();
+    const userEmail = session?.user?.email;
+    requireAdmin(userEmail);
+
+    const drafts = await listDrafts(userEmail);
+
+    const data = drafts.map(toDraftResponse);
+    return NextResponse.json(data, {
+      status: 200,
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {
-    return draftErrorResponse(error);
+    if (error instanceof ServerError) {
+      return errorResponse(error.code);
+    }
+
+    console.error("초안 목록 조회 오류:", error);
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 }
-export async function POST(req: NextRequest) {
+
+export async function POST(request: NextRequest) {
   try {
-    const email = (await getAuthSession())?.user?.email;
-    requireAdmin(email);
-    const parsed = await parseApiRequest(req, saveDraftSchema);
-    if (!parsed.success) return parsed.response;
-    const post = await saveDraft(parsed.data, email);
-    return NextResponse.json(toDraftResponse(post), {
+    const session = await getAuthSession();
+    const userEmail = session?.user?.email;
+    requireAdmin(userEmail);
+
+    const parsedBody = await parseApiRequest(request, saveDraftSchema);
+    if (!parsedBody.success) {
+      return parsedBody.response;
+    }
+
+    const draft = await saveDraft(parsedBody.data, userEmail);
+
+    const data = toDraftResponse(draft);
+    return NextResponse.json(data, {
+      status: parsedBody.data.id ? 200 : 201,
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {
-    return draftErrorResponse(error);
+    if (error instanceof ServerError) {
+      return errorResponse(error.code);
+    }
+
+    console.error("초안 저장 오류:", error);
+    return errorResponse("INTERNAL_SERVER_ERROR");
   }
 }

@@ -19,11 +19,7 @@ export function useCategoriesQuery(enabled = true, initialData?: CategoryData[])
 export function useAddCategory() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (name: string) => {
-      const result = await addCategory(name);
-      if (!result.success) throw new Error(result.error || "카테고리 추가 중 오류가 발생했습니다.");
-      return result;
-    },
+    mutationFn: addCategory,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: categoryQueryKeys.all }),
   });
 }
@@ -31,11 +27,7 @@ export function useAddCategory() {
 export function useDeleteCategory() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (id: string) => {
-      const result = await deleteCategory(id);
-      if (!result.success) throw new Error(result.error || "삭제 중 오류가 발생했습니다.");
-      return result;
-    },
+    mutationFn: deleteCategory,
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: categoryQueryKeys.all }),

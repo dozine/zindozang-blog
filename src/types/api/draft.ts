@@ -7,7 +7,6 @@ import type {
   saveDraftSchema,
   publishDraftSchema,
   deleteDraftSchema,
-  deleteDraftResponseSchema,
 } from "@/lib/zod/draft";
 import type { PostResponse } from "./post";
 
@@ -27,7 +26,8 @@ export type PublishDraftRequest = z.infer<typeof publishDraftSchema>;
 export type PublishDraftResponse = PostResponse;
 /** DELETE /api/drafts/[id] 요청 본문과 응답. */
 export type DeleteDraftRequest = z.infer<typeof deleteDraftSchema>;
-export type DeleteDraftResponse = z.infer<typeof deleteDraftResponseSchema>;
+/** 204 No Content: 응답 본문 없음. */
+export type DeleteDraftResponse = void;
 /** 서비스·mutation에 전달하는 경로 파라미터와 요청 본문. */
 export type DeleteDraftInput = DraftIdRequest & DeleteDraftRequest;
 export type PublishDraftInput = DraftIdRequest & { body: PublishDraftRequest };

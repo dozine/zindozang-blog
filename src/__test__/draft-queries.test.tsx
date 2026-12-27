@@ -9,13 +9,7 @@ import {
   usePublishDraft,
   draftQueryKeys,
 } from "@/queries/draft";
-import {
-  listDrafts,
-  loadDraft,
-  saveDraft,
-  deleteDraft,
-  publishDraft,
-} from "@/lib/api/draftApi";
+import { listDrafts, loadDraft, saveDraft, deleteDraft, publishDraft } from "@/lib/api/draftApi";
 import { postQueryKeys } from "@/queries/post";
 import { tagQueryKeys } from "@/queries/tag";
 import type { CreatePostResponse } from "@/types/api/post";
@@ -94,7 +88,7 @@ test("초안 저장은 상세 캐시를 갱신하고 목록을 무효화한다",
 });
 
 test("초안 삭제 성공 시 내 목록에서만 제거하고 상세를 무효화한다", async () => {
-  jest.mocked(deleteDraft).mockResolvedValue({ success: true });
+  jest.mocked(deleteDraft).mockResolvedValue(undefined);
   const { client, wrapper } = setup();
   client.setQueryData(draftQueryKeys.list(account), [draft]);
   client.setQueryData(draftQueryKeys.detail(account, draft.id), draft);

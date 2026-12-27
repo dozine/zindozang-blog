@@ -8,7 +8,9 @@ import {
   type KeyboardEvent,
   type Dispatch,
 } from "react";
+import { MAX_POST_TAGS } from "@/lib/constants/post";
 import { useCreateTag } from "@/queries/tag";
+import { createTagSchema } from "@/lib/zod/tag";
 import { getErrorMessage } from "@/lib/utils/error";
 import type { TagData, TagWithPostCount } from "@/types/tag";
 import styles from "./postSettingModal.module.css";
@@ -65,8 +67,8 @@ export default function TagSelect({
   }, [tagInput, availableTags, tags]);
 
   const addTag = (tag: TagWithPostCount): void => {
-    if (tags.length >= 5) {
-      alert("태그는 최대 5개까지만 추가할 수 있습니다.");
+    if (tags.length >= MAX_POST_TAGS) {
+      alert(`태그는 최대 ${MAX_POST_TAGS}개까지만 추가할 수 있습니다.`);
       return;
     }
     if (tag && !tags.some((t) => t.id === tag.id)) {
@@ -80,33 +82,26 @@ export default function TagSelect({
   };
 
   const createNewTag = async (): Promise<void> => {
-    if (!tagInput.trim()) return;
-    if (tags.length >= 5) {
-      alert("태그는 최대 5개까지만 추가할 수 있습니다.");
+    const parsed = createTagSchema.safeParse({ name: tagInput });
+    if (!parsed.success) {
+      alert(parsed.error.issues[0].message);
+      return;
+    }
+    if (tags.length >= MAX_POST_TAGS) {
+      alert(`태그는 최대 ${MAX_POST_TAGS}개까지만 추가할 수 있습니다.`);
       return;
     }
     try {
-      const result = await createTag(tagInput);
-      if (result.success && result.tag) {
-        const newTagWithCount: TagWithPostCount = {
-          ...result.tag,
-          _count: { posts: 0 },
-        };
-        addTag(newTagWithCount);
-      } else if (result.existingTag) {
-        const existingTagWithCount: TagWithPostCount = {
-          ...result.existingTag,
-          _count: { posts: 0 },
-        };
-        const foundTag = availableTags.find((t) => t.id === existingTagWithCount.id);
-        if (foundTag) {
-          addTag(foundTag);
-        } else {
-          addTag(existingTagWithCount);
-        }
-      } else if (result.error) {
-        throw new Error(result.error);
-      }
+      const result = await createTag(parsed.data.name);
+      const tagWithCount: TagWithPostCount = {
+        ...result.tag,
+        _count: { posts: 0 },
+      };
+      const foundTag =
+        result.status === "existing"
+          ? availableTags.find((tag) => tag.id === result.tag.id)
+          : undefined;
+      addTag(foundTag ?? tagWithCount);
     } catch (err) {
       console.error("태그 생성 실패:", err);
       alert(getErrorMessage(err, "태그 생성 중 오류가 발생했습니다."));
@@ -126,7 +121,11 @@ export default function TagSelect({
         <input
           ref={tagInputRef}
           type="text"
-          placeholder={tags.length >= 5 ? "태그 최대 5개" : "태그 입력 (최대 5개)"}
+          placeholder={
+            tags.length >= MAX_POST_TAGS
+              ? `태그 최대 ${MAX_POST_TAGS}개`
+              : `태그 입력 (최대 ${MAX_POST_TAGS}개)`
+          }
           className={styles.tagInput}
           value={tagInput}
           onChange={(e: ChangeEvent<HTMLInputElement>) => {
@@ -143,9 +142,9 @@ export default function TagSelect({
               }
             }
           }}
-          disabled={disabled || tags.length >= 5 || isCreatingTag}
+          disabled={disabled || tags.length >= MAX_POST_TAGS || isCreatingTag}
         />
-        {tags.length < 5 && tagInput && (
+        {tags.length < MAX_POST_TAGS && tagInput && (
           <button
             className={styles.addTagButton}
             onClick={createNewTag}
