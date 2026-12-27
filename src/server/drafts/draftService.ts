@@ -31,18 +31,8 @@ import type { PostData, PostWithTagRelations } from "@/types/post";
 export async function listDrafts(email?: string | null): Promise<PostWithTagRelations[]> {
   requireAdmin(email);
 
-  try {
-    const posts = await findDraftsByAuthor(email);
-    return posts;
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (error.code === "P2034") {
-        throw new ServerError("DRAFT_CONFLICT");
-      }
-    }
-
-    throw error;
-  }
+  const posts = await findDraftsByAuthor(email);
+  return posts;
 }
 
 export async function saveDraft(
@@ -101,19 +91,9 @@ export async function getDraft(id: string, email?: string | null): Promise<PostW
   const parsedParams = draftIdSchema.safeParse({ id });
   if (!parsedParams.success) throw new ServerError("INVALID_REQUEST");
 
-  try {
-    const post = await findDraftById(id, email);
-    if (!post) throw new ServerError("DRAFT_NOT_FOUND");
-    return post;
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (error.code === "P2034") {
-        throw new ServerError("DRAFT_CONFLICT");
-      }
-    }
-
-    throw error;
-  }
+  const post = await findDraftById(id, email);
+  if (!post) throw new ServerError("DRAFT_NOT_FOUND");
+  return post;
 }
 
 export async function deleteDraft(

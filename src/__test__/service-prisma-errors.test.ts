@@ -145,22 +145,7 @@ const operations: Array<{
     },
     mappings: [["P2025", "POST_NOT_FOUND"]],
   },
-  {
-    name: "초안 목록",
-    run: () => listDrafts(email),
-    fail: (error) => {
-      jest.mocked(prisma.post.findMany).mockRejectedValueOnce(error);
-    },
-    mappings: [["P2034", "DRAFT_CONFLICT"]],
-  },
-  {
-    name: "초안 조회",
-    run: () => getDraft("draft-1", email),
-    fail: (error) => {
-      jest.mocked(prisma.post.findFirst).mockRejectedValueOnce(error);
-    },
-    mappings: [["P2034", "DRAFT_CONFLICT"]],
-  },
+
   {
     name: "초안 저장",
     run: () => saveDraft({ content }, email),
@@ -223,13 +208,19 @@ test("카테고리 삭제는 트랜잭션 콜백 이후의 실패도 변환한�
   expect(prisma.category.delete).toHaveBeenCalled();
 });
 
-test.each([
+describe.each([
   ["초안 목록", () => listDrafts(email), () => jest.mocked(prisma.post.findMany)],
   ["초안 조회", () => getDraft("draft-1", email), () => jest.mocked(prisma.post.findFirst)],
-])("%s는 P2002를 게시글 중복 오류로 변환하지 않는다", async (_name, run, query) => {
-  const error = prismaError("P2002");
-  query().mockRejectedValueOnce(error);
-  await expect(run()).rejects.toBe(error);
+])("%s의 오류 전달", (_name, run, query) => {
+  test.each([
+    prismaError("P2002"),
+    prismaError("P2034"),
+    new Error("unexpected"),
+    new ServerError("FORBIDDEN"),
+  ])("조회 오류를 원본 그대로 전달한다: %p", async (error) => {
+    query().mockRejectedValueOnce(error);
+    await expect(run()).rejects.toBe(error);
+  });
 });
 
 test("초안 삭제는 P2002를 게시글 중복 오류로 변환하지 않는다", async () => {
