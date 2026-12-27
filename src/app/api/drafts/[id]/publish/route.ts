@@ -1,31 +1,44 @@
+import { NextRequest, NextResponse } from "next/server";
+
 import { requireAdmin } from "@/server/auth";
+import { getAuthSession } from "@/server/auth/session";
+
 import { draftErrorResponse } from "@/server/errors/draftErrorResponse";
 import { errorResponse } from "@/server/errors/errorResponse";
-import type { DraftIdRequest } from "@/types/api/draft";
-import { NextRequest, NextResponse } from "next/server";
-import { getAuthSession } from "@/server/auth/session";
-import { parseApiRequest } from "@/lib/zod/request";
-import { publishDraftSchema, draftIdSchema } from "@/lib/zod/draft";
+
 import { publishDraft } from "@/server/drafts/draftService";
+
 import { toPostResponse } from "@/lib/serializers/responses";
+
+import { publishDraftSchema, draftIdSchema } from "@/lib/zod/draft";
+import { parseApiRequest } from "@/lib/zod/request";
+
+import type { DraftIdRequest } from "@/types/api/draft";
 
 interface DraftRouteContext {
   params: Promise<DraftIdRequest>;
 }
 
-export async function POST(req: NextRequest, { params }: DraftRouteContext) {
+export async function POST(request: NextRequest, { params }: DraftRouteContext) {
   try {
-    const email = (await getAuthSession())?.user?.email;
-    requireAdmin(email);
-    const parsedBody = await parseApiRequest(req, publishDraftSchema);
-    if (!parsedBody.success) return parsedBody.response;
+    const session = await getAuthSession();
+    const userEmail = session?.user?.email;
+    requireAdmin(userEmail);
+
     const parsedParams = draftIdSchema.safeParse(await params);
     if (!parsedParams.success) {
       return errorResponse("INVALID_REQUEST", { message: "유효하지 않은 초안 ID입니다." });
     }
-    const { id } = parsedParams.data;
-    const post = await publishDraft(id, parsedBody.data, email);
-    return NextResponse.json(toPostResponse(post));
+
+    const parsedBody = await parseApiRequest(request, publishDraftSchema);
+    if (!parsedBody.success) {
+      return parsedBody.response;
+    }
+
+    const post = await publishDraft(parsedParams.data.id, parsedBody.data, userEmail);
+
+    const data = toPostResponse(post);
+    return NextResponse.json(data, { status: 200 });
   } catch (error) {
     return draftErrorResponse(error);
   }

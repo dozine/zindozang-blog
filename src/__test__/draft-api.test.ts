@@ -430,3 +430,46 @@ test("관리자가 아닌 세션은 잘못된 입력 검증보다 먼저 모든 
   expect(db.post.findMany).not.toHaveBeenCalled();
   expect(db.post.findFirst).not.toHaveBeenCalled();
 });
+
+describe.each([
+  ["초안 삭제", remove],
+  ["초안 발행", publish],
+])("%s의 검증 순서", (_name, handler) => {
+  function malformedRequest() {
+    return new NextRequest("http://localhost/api/drafts/undefined", {
+      method: "POST",
+      body: "{",
+    });
+  }
+
+  test("경로와 JSON이 모두 잘못되면 경로 오류를 먼저 반환한다", async () => {
+    const request = malformedRequest();
+    const response = await handler(request, { params: Promise.resolve({ id: "undefined" }) });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      code: "INVALID_REQUEST",
+      message: "유효하지 않은 초안 ID입니다.",
+    });
+    expect(request.bodyUsed).toBe(false);
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
+  test("인증되지 않은 요청은 경로와 JSON 검증 전에 거절한다", async () => {
+    jest.mocked(getAuthSession).mockResolvedValue(null);
+    const request = malformedRequest();
+    const response = await handler(request, { params: Promise.resolve({ id: "undefined" }) });
+    expect(response.status).toBe(401);
+    expect(request.bodyUsed).toBe(false);
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
+  test("경로가 유효하면 잘못된 JSON 오류를 반환한다", async () => {
+    const response = await handler(malformedRequest(), context);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      code: "INVALID_REQUEST",
+      message: "유효한 JSON을 입력해주세요.",
+    });
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+});

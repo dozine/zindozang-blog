@@ -1,48 +1,65 @@
-import { requireAdmin } from "@/server/auth";
-import { errorResponse } from "@/server/errors/errorResponse";
-import { serverErrorResponse } from "@/server/errors/serverErrorResponse";
-import { getAuthSession } from "@/server/auth/session";
-import { toPostResponse } from "@/lib/serializers/responses";
-import { createPostSchema, postListQuerySchema } from "@/lib/zod/post";
-import { parseApiRequest } from "@/lib/zod/request";
-import { createPost, listPosts } from "@/server/posts/postService";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(req: NextRequest) {
+import { requireAdmin } from "@/server/auth";
+import { getAuthSession } from "@/server/auth/session";
+
+import { errorResponse } from "@/server/errors/errorResponse";
+import { serverErrorResponse } from "@/server/errors/serverErrorResponse";
+
+import { createPost, listPosts } from "@/server/posts/postService";
+
+import { toPostResponse } from "@/lib/serializers/responses";
+
+import { createPostSchema, postListQuerySchema } from "@/lib/zod/post";
+import { parseApiRequest } from "@/lib/zod/request";
+
+export async function GET(request: NextRequest) {
   try {
     const session = await getAuthSession();
-    const { searchParams } = new URL(req.url);
-    const parsed = postListQuerySchema.safeParse({ page: searchParams.get("page") ?? "1" });
-    if (!parsed.success) {
+    const userEmail = session?.user?.email;
+
+    const { searchParams } = new URL(request.url);
+    const parsedQuery = postListQuerySchema.safeParse({ page: searchParams.get("page") ?? "1" });
+    if (!parsedQuery.success) {
       return errorResponse("INVALID_REQUEST", {
         message: "페이지는 조회 가능한 범위의 양의 정수로 입력해주세요.",
       });
     }
+
     const { posts, count } = await listPosts(
       {
-        page: parsed.data.page,
+        page: parsedQuery.data.page,
         cat: searchParams.get("cat") ?? undefined,
         tags: searchParams.get("tags") ?? undefined,
       },
-      session?.user?.email
+      userEmail
     );
-    return NextResponse.json({ posts: posts.map(toPostResponse), count });
+
+    const data = { posts: posts.map(toPostResponse), count };
+    return NextResponse.json(data, { status: 200 });
   } catch (error) {
-    return serverErrorResponse(error, { context: "Error listing posts:" });
+    return serverErrorResponse(error, { context: "게시글 목록 조회 오류:" });
   }
 }
 
-export async function POST(req: NextRequest) {
+export async function POST(request: NextRequest) {
   try {
-    const email = (await getAuthSession())?.user?.email;
-    requireAdmin(email);
-    const parsed = await parseApiRequest(req, createPostSchema);
-    if (parsed.success === false) return parsed.response;
-    const post = await createPost(parsed.data, email);
-    return NextResponse.json(toPostResponse(post));
+    const session = await getAuthSession();
+    const userEmail = session?.user?.email;
+    requireAdmin(userEmail);
+
+    const parsedBody = await parseApiRequest(request, createPostSchema);
+    if (!parsedBody.success) {
+      return parsedBody.response;
+    }
+
+    const post = await createPost(parsedBody.data, userEmail);
+
+    const data = toPostResponse(post);
+    return NextResponse.json(data, { status: 200 });
   } catch (error) {
     return serverErrorResponse(error, {
-      context: "Error creating post:",
+      context: "게시글 생성 오류:",
       prismaErrors: { P2002: "POST_ALREADY_EXISTS" },
     });
   }

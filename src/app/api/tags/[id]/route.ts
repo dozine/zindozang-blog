@@ -1,47 +1,57 @@
-import { errorResponse } from "@/server/errors/errorResponse";
-import { serverErrorResponse } from "@/server/errors/serverErrorResponse";
-import { tagByIdSchema } from "@/lib/zod/tag";
+import { NextRequest, NextResponse } from "next/server";
+
 import { requireAdmin } from "@/server/auth";
 import { getAuthSession } from "@/server/auth/session";
+
+import { errorResponse } from "@/server/errors/errorResponse";
+import { serverErrorResponse } from "@/server/errors/serverErrorResponse";
+
 import { getTag, deleteTag } from "@/server/tags/tagService";
+
 import { toTagDetailResponse } from "@/lib/serializers/responses";
+
+import { tagByIdSchema } from "@/lib/zod/tag";
+
 import type { TagByIdRequest } from "@/types/api/tag";
-import { NextRequest, NextResponse } from "next/server";
 
 interface TagRouteContext {
   params: Promise<TagByIdRequest>;
 }
 
-export async function GET(_req: NextRequest, { params }: TagRouteContext) {
-  const { id } = await params;
-  if (!tagByIdSchema.safeParse({ id }).success) {
-    return errorResponse("INVALID_REQUEST", { message: "유효하지 않은 태그 ID입니다." });
-  }
+export async function GET(_request: NextRequest, { params }: TagRouteContext) {
   try {
-    const tag = await getTag(id);
+    const parsedParams = tagByIdSchema.safeParse(await params);
+    if (!parsedParams.success) {
+      return errorResponse("INVALID_REQUEST", { message: "유효하지 않은 태그 ID입니다." });
+    }
 
-    return NextResponse.json(toTagDetailResponse(tag), { status: 200 });
+    const tag = await getTag(parsedParams.data.id);
+
+    const data = toTagDetailResponse(tag);
+    return NextResponse.json(data, { status: 200 });
   } catch (error) {
-    return serverErrorResponse(error, { context: "태그 조회 중 오류 발생:" });
+    return serverErrorResponse(error, { context: "태그 조회 오류:" });
   }
 }
 
-// DELETE: 태그 삭제
-export async function DELETE(_req: NextRequest, { params }: TagRouteContext) {
+export async function DELETE(_request: NextRequest, { params }: TagRouteContext) {
   try {
-    const email = (await getAuthSession())?.user?.email;
-    requireAdmin(email);
+    const session = await getAuthSession();
+    const userEmail = session?.user?.email;
+    requireAdmin(userEmail);
 
-    const { id } = await params;
-    if (!tagByIdSchema.safeParse({ id }).success) {
+    const parsedParams = tagByIdSchema.safeParse(await params);
+    if (!parsedParams.success) {
       return errorResponse("INVALID_REQUEST", { message: "유효하지 않은 태그 ID입니다." });
     }
-    await deleteTag(id, email);
 
-    return NextResponse.json({ message: "태그가 삭제되었습니다." }, { status: 200 });
+    await deleteTag(parsedParams.data.id, userEmail);
+
+    const data = { message: "태그가 삭제되었습니다." };
+    return NextResponse.json(data, { status: 200 });
   } catch (error) {
     return serverErrorResponse(error, {
-      context: "태그 삭제 중 오류 발생:",
+      context: "태그 삭제 오류:",
       prismaErrors: { P2025: "TAG_NOT_FOUND" },
     });
   }
