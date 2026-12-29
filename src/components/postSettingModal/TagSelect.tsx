@@ -146,6 +146,8 @@ export default function TagSelect({
         />
         {tags.length < MAX_POST_TAGS && tagInput && (
           <button
+            type="button"
+            aria-label="태그 추가"
             className={styles.addTagButton}
             onClick={createNewTag}
             disabled={disabled || isCreatingTag}
@@ -176,7 +178,12 @@ export default function TagSelect({
         {tags.map((tag: TagData) => (
           <span key={tag.id} className={styles.tagBadge}>
             {tag.name}
-            <button className={styles.removeTagButton} onClick={() => removeTag(tag.id)}>
+            <button
+              type="button"
+              aria-label={`${tag.name} 태그 제거`}
+              className={styles.removeTagButton}
+              onClick={() => removeTag(tag.id)}
+            >
               ×
             </button>
           </span>

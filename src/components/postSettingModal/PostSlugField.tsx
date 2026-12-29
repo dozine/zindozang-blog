@@ -28,6 +28,7 @@ export default function PostSlugField({
         <span>/posts/</span>
         <input
           id="post-slug"
+          name="slug"
           value={value}
           readOnly={isEditing}
           onChange={(event) => onChange(event.target.value)}
