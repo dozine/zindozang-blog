@@ -1,4 +1,5 @@
 import "@testing-library/jest-dom";
+import userEvent from "@testing-library/user-event";
 import { act, fireEvent, render as renderView, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
@@ -214,7 +215,9 @@ test("카테고리 삭제 실패 시 삭제 확인과 오류를 유지한다", a
 
 test.each([
   [0, "한글", "카테고리 추가", "카테고리 이름은 영문, 숫자, 공백, 하이픈만 사용할 수 있습니다."],
+  [0, "", "카테고리 추가", "카테고리 이름을 입력해주세요."],
   [0, "   ", "카테고리 추가", "카테고리 이름을 입력해주세요."],
+  [1, "", "태그 추가", "태그 이름을 입력해주세요."],
   [1, "   ", "태그 추가", "태그 이름을 입력해주세요."],
 ])(
   "관리자 추가 폼은 잘못된 입력을 요청 전에 차단한다: %s %s",
@@ -250,4 +253,38 @@ test("관리자 태그 폼은 검증 실패 후 수정한 이름을 정리해서
   );
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(input).toHaveValue("");
+});
+
+test.each([
+  ["카테고리 추가", "카테고리 이름을 입력해주세요."],
+  ["태그 추가", "태그 이름을 입력해주세요."],
+])("%s의 빈 입력도 Enter 제출 시 Zod 메시지로 안내한다", async (name, message) => {
+  const user = userEvent.setup();
+  render(<AdminTaxonomies categories={props.categories} tags={props.tags} />);
+  const form = screen.getByRole("form", { name });
+  const input = form.querySelector("input")!;
+  await user.click(input);
+  await user.keyboard("{Enter}");
+  expect(await screen.findByRole("alert")).toHaveTextContent(message);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test("관리자 추가 폼은 서버 오류 후 빈 입력도 Zod 안내로 바꾼다", async () => {
+  const user = userEvent.setup();
+  jest.mocked(fetch).mockResolvedValue({
+    ok: false,
+    status: 500,
+    json: async () => ({ code: "INTERNAL_SERVER_ERROR", message: "서버 오류입니다." }),
+  } as Response);
+  render(<AdminTaxonomies categories={props.categories} tags={props.tags} />);
+  const input = screen.getAllByLabelText("이름")[1];
+  await user.type(input, "React{Enter}");
+  expect(await screen.findByRole("alert")).toHaveTextContent("서버 오류입니다.");
+  expect(input).toHaveValue("React");
+
+  await user.clear(input);
+  await user.keyboard("{Enter}");
+  expect(await screen.findByRole("alert")).toHaveTextContent("태그 이름을 입력해주세요.");
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(mockRefresh).not.toHaveBeenCalled();
 });

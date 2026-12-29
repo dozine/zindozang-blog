@@ -48,7 +48,7 @@ export default function AdminTaxonomies({ categories, tags }: AdminTaxonomiesPro
     setLocalError("");
   }
 
-  async function create(event: FormEvent<HTMLFormElement>, kind: "categories" | "tags") {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>, kind: "categories" | "tags") {
     event.preventDefault();
     if (pending || submitting.current) return;
     submitting.current = true;
@@ -145,7 +145,12 @@ export default function AdminTaxonomies({ categories, tags }: AdminTaxonomiesPro
             <h2>카테고리 관리</h2>
             <span>{categories.length}개</span>
           </div>
-          <form onSubmit={(event) => create(event, "categories")} className={styles.createForm}>
+          <form
+            aria-label="카테고리 추가"
+            onSubmit={(event) => handleSubmit(event, "categories")}
+            className={styles.createForm}
+            noValidate
+          >
             <label>
               이름
               <input name="title" required placeholder="예: Development" />
@@ -153,7 +158,9 @@ export default function AdminTaxonomies({ categories, tags }: AdminTaxonomiesPro
             <p className={sharedStyles.hint}>
               영문·숫자·공백·하이픈을 사용하세요. 주소는 이름에서 자동 생성됩니다.
             </p>
-            <button disabled={pending}>카테고리 추가</button>
+            <button type="submit" disabled={pending}>
+              카테고리 추가
+            </button>
           </form>
           <ul className={sharedStyles.items}>
             {categories.map((category) => (
@@ -165,6 +172,7 @@ export default function AdminTaxonomies({ categories, tags }: AdminTaxonomiesPro
                   </small>
                 </div>
                 <button
+                  type="button"
                   disabled={pending}
                   aria-label={`${category.title} 카테고리 삭제`}
                   onClick={() =>
@@ -188,12 +196,19 @@ export default function AdminTaxonomies({ categories, tags }: AdminTaxonomiesPro
             <h2>태그 관리</h2>
             <span>{tags.length}개</span>
           </div>
-          <form onSubmit={(event) => create(event, "tags")} className={styles.createForm}>
+          <form
+            aria-label="태그 추가"
+            onSubmit={(event) => handleSubmit(event, "tags")}
+            className={styles.createForm}
+            noValidate
+          >
             <label>
               이름
               <input name="name" required placeholder="예: React" />
             </label>
-            <button disabled={pending}>태그 추가</button>
+            <button type="submit" disabled={pending}>
+              태그 추가
+            </button>
           </form>
           <ul className={sharedStyles.items}>
             {tags.map((tag) => (
@@ -203,6 +218,7 @@ export default function AdminTaxonomies({ categories, tags }: AdminTaxonomiesPro
                   <small>연결된 글 {tag.count}개</small>
                 </div>
                 <button
+                  type="button"
                   disabled={pending}
                   aria-label={`${tag.name} 태그 삭제`}
                   onClick={() =>
